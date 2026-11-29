@@ -531,7 +531,12 @@ function face(url, name, big) {
   const cls = 'face' + (big ? ' big' : '');
   const fallback = `<div class="${cls}">${esc(initials(name))}</div>`;
   if (!url) return fallback;
-  return `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(fallback)}">`;
+  return `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" onerror="faceError(this)" data-fb="${esc(fallback)}">`;
+}
+// No NBA photo? Rookies often have their photo in ESPN's college folder. Still nothing: show the initials.
+function faceError(img) {
+  if (img.src.includes('/headshots/nba/players/')) img.src = img.src.replace('/headshots/nba/players/', '/headshots/mens-college-basketball/players/');
+  else img.outerHTML = img.dataset.fb;
 }
 
 // ---------- Saved data (localStorage, R8) ----------
@@ -606,7 +611,9 @@ async function getRoster(teamId) {
   return list.map(a => ({
     id: a.id, name: a.displayName, jersey: a.jersey,
     pos: a.position ? a.position.abbreviation : '',
-    headshot: a.headshot ? a.headshot.href : '',
+    // Some players have a photo at ESPN that the roster list leaves out: try the usual photo address.
+    // If there is really no photo, face() shows the initials.
+    headshot: (a.headshot && a.headshot.href) || `https://a.espncdn.com/i/headshots/nba/players/full/${a.id}.png`,
   }));
 }
 
@@ -713,7 +720,7 @@ async function teamScreen(id, teamId) {
           ${face(p.headshot, p.name)}
           <div class="info">
             <div class="name en">${esc(p.name)}</div>
-            <div class="sub">${p.jersey ? '#' + esc(p.jersey) + ' · ' : ''}${esc(p.pos)}</div>
+            <div class="sub">${p.jersey ? '#' + esc(p.jersey) : 'בלי מספר'}${p.pos ? ' · ' + esc(p.pos) : ''}</div>
           </div>
           ${h.tag ? `<span class="tag ${h.cls}">${esc(h.tag)}</span>` : ''}
         </a>`;

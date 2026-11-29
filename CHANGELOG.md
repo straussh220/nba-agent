@@ -1,6 +1,8 @@
 # Changelog
 <!-- Newest first. One line per change: date, what changed, which requirement. Claude adds a line after every change. -->
 <!-- Example: - 2026-11-24: Added the score screen (R3) -->
+- 2026-11-29: The student ran R1–R9: all pass (R1–R9)
+- 2026-11-29: Fixed roster gaps the student found: if ESPN's roster list leaves out a photo, the page tries ESPN's usual NBA photo address and then its college photo address, for rookies (initials only when ESPN really has none); a player with no number at ESPN shows "בלי מספר". R2 acceptance test updated (R2)
 - 2026-11-29: Fixed "עקוב" showing "(unknown)" after a new script install: the home screen now asks the script every time, and if it doesn't know your email, shows the sign-up form again (R13)
 - 2026-11-29: `MAIL_URL` updated to the new deployment that has the ESPN fix (R12, R13)
 - 2026-11-29: Fixed "עקוב" failing with SyntaxError: ESPN's site.api server answers Google with an HTML page (testEspn showed it), so the Apps Script now falls back to the other ESPN server in both directions, keeps going if one part fails, and has a `testEspn` check. The site's error message now shows the reason (R12)
