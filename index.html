@@ -5,68 +5,81 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>סוכן NBA</title>
 <style>
+  /* "Parquet" design: warm light wood, like a basketball court floor */
   :root {
-    --bg: #f3f5f9;
-    --card: #ffffff;
-    --card2: #eef1f6;
-    --text: #16202e;
-    --muted: #5d6b7e;
-    --line: #dde3ec;
-    --accent: #e8590c;
-    --accent-ink: #ffffff;
-    --good: #1f9d55;
-    --good-bg: #e3f6ea;
-    --warn: #b7791f;
-    --warn-bg: #fdf3dc;
-    --bad: #d6342b;
-    --bad-bg: #fde7e5;
-    --shadow: 0 2px 10px rgba(20, 30, 50, .07);
+    --bg: #f4e3c8;
+    --plank: rgba(150, 90, 40, .07);
+    --card: #fffaf2;
+    --card2: #f6ead6;
+    --text: #3a230f;
+    --muted: #8a6643;
+    --line: #e2c79f;
+    --accent: #c8692a;
+    --accent-dark: #a5501b;
+    --accent-ink: #fff7ee;
+    --good: #1b6b38;
+    --good-bg: #dff2e4;
+    --warn: #8a5a06;
+    --warn-bg: #fbedc9;
+    --bad: #b3261e;
+    --bad-bg: #fbe1dd;
+    --shadow: 0 2px 8px rgba(110, 60, 20, .10);
   }
+  /* Dark mode: "parquet in the evening" */
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0e141d;
-      --card: #172130;
-      --card2: #1f2b3d;
-      --text: #ecf1f7;
-      --muted: #97a6ba;
-      --line: #2a384c;
-      --accent: #ff7a2f;
-      --accent-ink: #1a0d03;
-      --good: #4fd08a;
-      --good-bg: #133324;
-      --warn: #f1bf55;
-      --warn-bg: #3a2e12;
-      --bad: #ff6b61;
-      --bad-bg: #3d1a18;
-      --shadow: 0 2px 12px rgba(0, 0, 0, .35);
+      --bg: #23170e;
+      --plank: rgba(255, 200, 140, .035);
+      --card: #2f2016;
+      --card2: #3a2919;
+      --text: #f6e9d8;
+      --muted: #c4a585;
+      --line: #4d3622;
+      --accent: #e07a35;
+      --accent-dark: #c8692a;
+      --accent-ink: #2a1203;
+      --good: #6fd894;
+      --good-bg: #173322;
+      --warn: #f1c25b;
+      --warn-bg: #3b2d10;
+      --bad: #ff8a7d;
+      --bad-bg: #42191a;
+      --shadow: 0 2px 10px rgba(0, 0, 0, .35);
     }
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; background: var(--bg); color: var(--text);
+    margin: 0; color: var(--text); background-color: var(--bg);
+    /* wood planks drawn with CSS: thin lines every 46px */
+    background-image: repeating-linear-gradient(90deg, transparent 0 45px, var(--plank) 45px 46px);
     font-family: "Segoe UI", "Arial Hebrew", Arial, system-ui, sans-serif;
     line-height: 1.5;
   }
   a { color: inherit; }
   .wrap { max-width: 1040px; margin: 0 auto; padding: 16px 16px 48px; }
   header.top {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    margin-bottom: 18px;
+    display: flex; align-items: center; gap: 12px; margin-bottom: 18px;
+    background: var(--accent); color: var(--accent-ink); border-radius: 16px; padding: 12px 16px;
+    box-shadow: var(--shadow);
   }
-  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-  .brand .ball { font-size: 30px; }
-  .brand h1 { margin: 0; font-size: 1.5rem; }
-  .brand small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
-  h2 { font-size: 1.15rem; margin: 26px 0 12px; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+  .brand .ball { font-size: 34px; display: inline-block; animation: spin 12s linear infinite; }
+  .brand h1 { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: .3px; }
+  .brand small { display: block; color: inherit; opacity: .85; font-size: .88rem; font-weight: 400; }
+  h2 { font-size: 1.2rem; font-weight: 800; margin: 26px 0 12px; }
   .muted { color: var(--muted); }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
+  #app .card { animation: rise .35s ease-out both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   button, .btn {
     font: inherit; cursor: pointer; border: 1px solid var(--line); border-radius: 10px;
     padding: 8px 14px; background: var(--card); color: var(--text); text-decoration: none;
     display: inline-flex; align-items: center; gap: 6px;
   }
   button:hover, .btn:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; box-shadow: 0 2px 0 var(--accent-dark); }
+  button.primary:hover { background: var(--accent-dark); }
   .back { margin-bottom: 14px; }
   .msg { padding: 28px 16px; text-align: center; color: var(--muted); }
   .msg.err { color: var(--bad); }
@@ -75,17 +88,21 @@
 
   /* Grids */
   .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+  /* --team is the team's color (from TEAMS); cards get a stripe in it on the right side */
   .team {
     display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
-    padding: 14px 8px; text-decoration: none; transition: transform .12s;
+    padding: 14px 8px; text-decoration: none; transition: transform .12s, box-shadow .12s;
+    border-inline-start: 5px solid var(--team, var(--accent));
   }
-  .team:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .team:hover { transform: translateY(-3px); box-shadow: 0 6px 14px rgba(110, 60, 20, .18); }
   .logo { width: 56px; height: 56px; object-fit: contain; background: #fff; border-radius: 50%; padding: 6px; }
   .team b { font-size: .92rem; line-height: 1.25; }
 
   .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-  .pl { display: flex; align-items: center; gap: 12px; text-decoration: none; padding: 10px 12px; }
-  .pl:hover { border-color: var(--accent); }
+  .pl { display: flex; align-items: center; gap: 12px; text-decoration: none; padding: 10px 12px; transition: transform .12s;
+    border-inline-start: 5px solid var(--team, var(--accent)); }
+  .pl:hover { transform: translateY(-2px); border-color: var(--accent); border-inline-start-color: var(--team, var(--accent)); }
+  .pl .face { border: 2px solid var(--team, var(--line)); }
   .pl .info { min-width: 0; flex: 1; }
   .pl .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pl .sub { color: var(--muted); font-size: .85rem; }
@@ -93,7 +110,7 @@
     width: 54px; height: 54px; border-radius: 50%; flex: none; object-fit: cover; object-position: top;
     background: var(--card2); display: grid; place-items: center; font-weight: 700; color: var(--muted);
   }
-  .face.big { width: 110px; height: 110px; font-size: 1.6rem; }
+  .face.big { width: 110px; height: 110px; font-size: 1.6rem; border: 4px solid var(--team, var(--accent)); }
 
   /* Tags */
   .tag { display: inline-block; font-size: .78rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
@@ -109,7 +126,8 @@
   /* Player page */
   .phead { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; border-inline-start: 6px solid var(--team, var(--accent)); }
   .phead .who { flex: 1; min-width: 180px; }
-  .phead h2 { margin: 0 0 4px; font-size: 1.6rem; }
+  .teamhead, .phead { background: linear-gradient(to left, color-mix(in srgb, var(--team, var(--accent)) 14%, var(--card)), var(--card) 70%); }
+  .phead h2 { margin: 0 0 4px; font-size: 1.8rem; font-weight: 800; }
   .phead .sub { color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .phead .logo { width: 30px; height: 30px; padding: 3px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
@@ -117,7 +135,8 @@
   .card h3 { margin: 0 0 12px; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
 
   .health { display: flex; flex-direction: column; gap: 10px; }
-  .hstatus { display: flex; align-items: center; gap: 12px; font-size: 1.35rem; font-weight: 800; }
+  .hstatus { display: flex; align-items: center; gap: 12px; font-size: 1.35rem; font-weight: 800; padding: 8px 14px; border-radius: 999px; align-self: flex-start; }
+  .hstatus.good { background: var(--good-bg); } .hstatus.warn { background: var(--warn-bg); } .hstatus.bad { background: var(--bad-bg); }
   .hstatus .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; }
   .hstatus.good { color: var(--good); } .hstatus.good .dot { background: var(--good); }
   .hstatus.warn { color: var(--warn); } .hstatus.warn .dot { background: var(--warn); }
@@ -132,8 +151,9 @@
   .en { direction: ltr; text-align: left; unicode-bidi: plaintext; }
 
   .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-  .stat { background: var(--card2); border-radius: 10px; padding: 10px 6px; text-align: center; }
-  .stat .v { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stat { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 6px; text-align: center; }
+  .stat .v { font-size: 1.7rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .stat.hl { border-color: var(--accent-dark); }
   .stat .k { color: var(--muted); font-size: .8rem; }
   .stat.hl { background: var(--accent); color: var(--accent-ink); }
   .stat.hl .k { color: inherit; opacity: .85; }
@@ -671,7 +691,7 @@ async function homeScreen(id) {
     const teams = await getTeams();
     if (id !== routeId) return;
     document.getElementById('teams').innerHTML = `<div class="teams">${teams.map(t => `
-      <a class="card team" href="#team/${t.id}">
+      <a class="card team" href="#team/${t.id}" style="--team:${esc(t.color)}">
         <img class="logo" src="${esc(t.logo)}" alt="">
         <b>${esc(t.name)}</b>
       </a>`).join('')}</div>`;
@@ -689,7 +709,8 @@ async function renderMine(id) {
   if (id !== routeId) return;
   box.innerHTML = `<h2>⭐ השחקנים שלי</h2><div class="players">${follow.map(p => {
     const h = healthOf(inj[p.id]);
-    return `<a class="card pl" href="#team/${p.teamId}/player/${p.id}">
+    const color = (TEAMS.find(t => t.id === String(p.teamId)) || {}).color || '';
+    return `<a class="card pl" href="#team/${p.teamId}/player/${p.id}" style="--team:${esc(color)}">
       ${face(p.headshot, p.name)}
       <div class="info"><div class="name en">${esc(p.name)}</div><div class="sub">${esc(p.teamName || '')}</div></div>
       <span class="tag ${h.cls}">${h.tag || 'כשיר'}</span>
@@ -714,7 +735,7 @@ async function teamScreen(id, teamId) {
         <div><h2>${esc(team.name)}</h2><div class="muted">בחר שחקן · ${roster.length} שחקנים בסגל</div></div>
       </div>
       <h2>הסגל</h2>
-      <div class="players">${roster.map(p => {
+      <div class="players" style="--team:${esc(team.color)}">${roster.map(p => {
         const h = healthOf(inj[p.id]);
         return `<a class="card pl" href="#team/${team.id}/player/${p.id}">
           ${face(p.headshot, p.name)}

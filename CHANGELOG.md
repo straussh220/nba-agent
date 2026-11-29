@@ -1,6 +1,7 @@
 # Changelog
 <!-- Newest first. One line per change: date, what changed, which requirement. Claude adds a line after every change. -->
 <!-- Example: - 2026-11-24: Added the score screen (R3) -->
+- 2026-11-29: New "parquet" design (draft B): warm wood colors with plank lines, orange header bar, a stripe in the team's color on team and player cards, bigger numbers, health shown as a colored pill, gentle card animation; dark mode is "parquet in the evening" (cosmetic)
 - 2026-11-29: The student ran R1–R9: all pass (R1–R9)
 - 2026-11-29: Fixed roster gaps the student found: if ESPN's roster list leaves out a photo, the page tries ESPN's usual NBA photo address and then its college photo address, for rookies (initials only when ESPN really has none); a player with no number at ESPN shows "בלי מספר". R2 acceptance test updated (R2)
 - 2026-11-29: Fixed "עקוב" showing "(unknown)" after a new script install: the home screen now asks the script every time, and if it doesn't know your email, shows the sign-up form again (R13)
