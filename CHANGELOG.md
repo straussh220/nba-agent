@@ -1,6 +1,7 @@
 # Changelog
 <!-- Newest first. One line per change: date, what changed, which requirement. Claude adds a line after every change. -->
 <!-- Example: - 2026-11-24: Added the score screen (R3) -->
+- 2026-11-29: The student tested from the public link (sign-up, confirm, second device, welcome email, unsubscribe): R12, R13 pass. R10, R11 wait for a real game (R12, R13)
 - 2026-11-29: #admin link now opens the list of Apps Script projects instead of creating a new empty project each time (R13)
 - 2026-11-29: Signing up with an email that was already confirmed connects at once (no confirmation email); the owner gets a "התחברת ממכשיר חדש" email with "זה לא אני" to disconnect it (max 3 a day). Clicking an old confirm link now says "ההרשמה כבר אושרה ✓". R13 test updated. Needs the Apps Script code pasted and published again (R13)
 - 2026-11-29: Published on GitHub Pages: https://straussh220.github.io/nba-agent/ (public repo straussh220/nba-agent); link in README (R13)

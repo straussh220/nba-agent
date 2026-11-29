@@ -26,7 +26,7 @@ Goal: a user only types their email and confirms; no code, no setup. The student
 - [x] 19. Test in the browser with fake Google objects: 2 users, confirm, both follow the same player (checked once, 2 emails), unconfirmed user gets nothing, unsubscribe, wrong secret id rejected (R10–R13)
 - [x] 20. Student: create a Gmail account for the agent, open `#admin`, install, give Claude the Web App URL; Claude writes it into `index.html` (R13)
 - [x] 21. Publish on GitHub Pages (with the GitHub connector), put the link in README.md (R13) → https://straussh220.github.io/nba-agent/
-- [ ] 22. Student: sign up from the link with a personal email, confirm, follow a player, run R10–R13, send to a friend (R10–R13)
+- [ ] 22. Student: sign up from the link with a personal email, confirm, follow a player, run R10–R13, send to a friend (R10–R13) — R12, R13 pass; R10, R11 wait for a real game / injury change
 
 Limits to remember: a free Gmail sends about 100 emails a day from Apps Script, for all users together.
 
