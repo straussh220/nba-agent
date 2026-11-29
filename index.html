@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סוכן NBA</title>
+<style>
+  :root {
+    --bg: #f3f5f9;
+    --card: #ffffff;
+    --card2: #eef1f6;
+    --text: #16202e;
+    --muted: #5d6b7e;
+    --line: #dde3ec;
+    --accent: #e8590c;
+    --accent-ink: #ffffff;
+    --good: #1f9d55;
+    --good-bg: #e3f6ea;
+    --warn: #b7791f;
+    --warn-bg: #fdf3dc;
+    --bad: #d6342b;
+    --bad-bg: #fde7e5;
+    --shadow: 0 2px 10px rgba(20, 30, 50, .07);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e141d;
+      --card: #172130;
+      --card2: #1f2b3d;
+      --text: #ecf1f7;
+      --muted: #97a6ba;
+      --line: #2a384c;
+      --accent: #ff7a2f;
+      --accent-ink: #1a0d03;
+      --good: #4fd08a;
+      --good-bg: #133324;
+      --warn: #f1bf55;
+      --warn-bg: #3a2e12;
+      --bad: #ff6b61;
+      --bad-bg: #3d1a18;
+      --shadow: 0 2px 12px rgba(0, 0, 0, .35);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", "Arial Hebrew", Arial, system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 16px 16px 48px; }
+  header.top {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-bottom: 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+  .brand .ball { font-size: 30px; }
+  .brand h1 { margin: 0; font-size: 1.5rem; }
+  .brand small { display: block; color: var(--muted); font-size: .85rem; font-weight: 400; }
+  h2 { font-size: 1.15rem; margin: 26px 0 12px; }
+  .muted { color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
+  button, .btn {
+    font: inherit; cursor: pointer; border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 14px; background: var(--card); color: var(--text); text-decoration: none;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  button:hover, .btn:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  .back { margin-bottom: 14px; }
+  .msg { padding: 28px 16px; text-align: center; color: var(--muted); }
+  .msg.err { color: var(--bad); }
+  .spinner { display: inline-block; width: 22px; height: 22px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; margin-inline-end: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Grids */
+  .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+  .team {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+    padding: 14px 8px; text-decoration: none; transition: transform .12s;
+  }
+  .team:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .logo { width: 56px; height: 56px; object-fit: contain; background: #fff; border-radius: 50%; padding: 6px; }
+  .team b { font-size: .92rem; line-height: 1.25; }
+
+  .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .pl { display: flex; align-items: center; gap: 12px; text-decoration: none; padding: 10px 12px; }
+  .pl:hover { border-color: var(--accent); }
+  .pl .info { min-width: 0; flex: 1; }
+  .pl .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl .sub { color: var(--muted); font-size: .85rem; }
+  .face {
+    width: 54px; height: 54px; border-radius: 50%; flex: none; object-fit: cover; object-position: top;
+    background: var(--card2); display: grid; place-items: center; font-weight: 700; color: var(--muted);
+  }
+  .face.big { width: 110px; height: 110px; font-size: 1.6rem; }
+
+  /* Tags */
+  .tag { display: inline-block; font-size: .78rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .tag.good { color: var(--good); background: var(--good-bg); }
+  .tag.warn { color: var(--warn); background: var(--warn-bg); }
+  .tag.bad { color: var(--bad); background: var(--bad-bg); }
+  .tag.new { color: var(--accent-ink); background: var(--accent); }
+
+  /* Team header */
+  .teamhead { display: flex; align-items: center; gap: 14px; border-inline-start: 6px solid var(--team, var(--accent)); }
+  .teamhead h2 { margin: 0; }
+
+  /* Player page */
+  .phead { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; border-inline-start: 6px solid var(--team, var(--accent)); }
+  .phead .who { flex: 1; min-width: 180px; }
+  .phead h2 { margin: 0 0 4px; font-size: 1.6rem; }
+  .phead .sub { color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .phead .logo { width: 30px; height: 30px; padding: 3px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .grid2 > .wide { grid-column: 1 / -1; }
+  .card h3 { margin: 0 0 12px; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+
+  .health { display: flex; flex-direction: column; gap: 10px; }
+  .hstatus { display: flex; align-items: center; gap: 12px; font-size: 1.35rem; font-weight: 800; }
+  .hstatus .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; }
+  .hstatus.good { color: var(--good); } .hstatus.good .dot { background: var(--good); }
+  .hstatus.warn { color: var(--warn); } .hstatus.warn .dot { background: var(--warn); }
+  .hstatus.bad { color: var(--bad); } .hstatus.bad .dot { background: var(--bad); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+  .fact { background: var(--card2); border-radius: 10px; padding: 8px 10px; }
+  .fact .k { color: var(--muted); font-size: .8rem; }
+  .fact .v { font-weight: 700; }
+  .fact .v.big { font-size: 1.4rem; }
+  .note { background: var(--card2); border-radius: 10px; padding: 10px 12px; font-size: .92rem; }
+  .note .k { color: var(--muted); font-size: .8rem; margin-bottom: 2px; }
+  .en { direction: ltr; text-align: left; unicode-bidi: plaintext; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .stat { background: var(--card2); border-radius: 10px; padding: 10px 6px; text-align: center; }
+  .stat .v { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stat .k { color: var(--muted); font-size: .8rem; }
+  .stat.hl { background: var(--accent); color: var(--accent-ink); }
+  .stat.hl .k { color: inherit; opacity: .85; }
+
+  .tbl { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .92rem; }
+  th, td { padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+  td.opp { text-align: start; }
+  .mini { width: 22px; height: 22px; vertical-align: middle; background: #fff; border-radius: 50%; padding: 2px; margin-inline-end: 4px; }
+  .w { color: var(--good); font-weight: 700; } .l { color: var(--bad); font-weight: 700; }
+
+  .games { list-style: none; margin: 0; padding: 0; }
+  .games li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .games li:last-child { border-bottom: 0; }
+  .games .ha { color: var(--muted); font-size: .85rem; width: 34px; flex: none; }
+  .games .opp { flex: 1; font-weight: 600; min-width: 0; }
+  .games .when { color: var(--muted); font-size: .88rem; text-align: end; }
+
+  .news { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .art { display: flex; flex-direction: column; text-decoration: none; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+  .art:hover { border-color: var(--accent); }
+  .art img { width: 100%; aspect-ratio: 16/9; object-fit: cover; background: var(--card2); }
+  .art .body { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .art .hl { font-weight: 700; }
+  .art .meta { color: var(--muted); font-size: .8rem; display: flex; gap: 8px; align-items: center; }
+
+  /* Email alerts */
+  .mail { margin-top: 4px; }
+  .mail summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+  .mail ol { padding-inline-start: 22px; margin: 12px 0; }
+  .mail li { margin-bottom: 8px; }
+  .mail code { background: var(--card2); padding: 1px 6px; border-radius: 6px; direction: ltr; unicode-bidi: embed; }
+  .mail .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .mail input { flex: 1; min-width: 0; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); color: var(--text); direction: ltr; }
+  .mail textarea { width: 100%; height: 120px; margin-top: 8px; font: 12px/1.4 Consolas, monospace; direction: ltr; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; }
+  .mailmsg { font-size: .88rem; margin-top: 6px; }
+  .mailmsg.ok { color: var(--good); } .mailmsg.err { color: var(--bad); }
+  #followBox { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+
+  @media (max-width: 720px) {
+    .grid2 { grid-template-columns: 1fr; }
+    .face.big { width: 84px; height: 84px; }
+    .phead h2 { font-size: 1.3rem; }
+    .teams { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+    .logo { width: 46px; height: 46px; }
+    .team b { font-size: .82rem; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#">
+      <span class="ball">🏀</span>
+      <h1>סוכן NBA <small>מעקב אחרי השחקנים שלך</small></h1>
+    </a>
+  </header>
+  <main id="app"></main>
+</div>
+
+<!-- Google Apps Script code for the email alerts (R10–R12). The page copies it with the secret key filled in. -->
+<script type="text/plain" id="gasCode">
+// ===== סוכן NBA – התראות במייל =====
+// נוצר על ידי האתר. אל תשנה את KEY.
+// התקנה: הדבק את הקוד, בחר setup למעלה ולחץ Run, אשר הרשאות, ואז Deploy → New deployment → Web app.
+const KEY = '__KEY__';
+const SITE = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
+const WEB = 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes';
+const TZ = 'Asia/Jerusalem';
+const DAYS = ['', 'יום ב׳', 'יום ג׳', 'יום ד׳', 'יום ה׳', 'יום ו׳', 'שבת', 'יום א׳'];
+const HE = {
+  Ankle: 'קרסול', Knee: 'ברך', Hamstring: 'שריר ירך אחורי', Back: 'גב', 'Lower Back': 'גב תחתון', Foot: 'כף רגל',
+  Toe: 'בוהן', Hip: 'ירך', Calf: 'שוק', Shoulder: 'כתף', Wrist: 'שורש כף היד', Hand: 'יד', Groin: 'מפשעה',
+  Illness: 'מחלה', Concussion: 'זעזוע מוח', Achilles: 'גיד אכילס', Thumb: 'אגודל', Finger: 'אצבע', Elbow: 'מרפק',
+  Quadriceps: 'שריר ירך קדמי', Rest: 'מנוחה', Personal: 'סיבות אישיות', Abdomen: 'בטן', Neck: 'צוואר',
+  Shin: 'שוק', Oblique: 'שרירי בטן צדדיים', Leg: 'רגל', Chest: 'חזה', Head: 'ראש', Eye: 'עין', Face: 'פנים',
+  Rib: 'צלעות', Heel: 'עקב', Pelvis: 'אגן', Forearm: 'אמה', 'Not Injury Related': 'לא פציעה',
+  Sprain: 'נקע', Strain: 'מתיחה', Soreness: 'כאבים', Fracture: 'שבר', Tear: 'קרע', Surgery: 'ניתוח',
+  Contusion: 'חבלה', Bruise: 'חבלה', Tendinitis: 'דלקת בגיד', Tendinopathy: 'דלקת בגיד', Inflammation: 'דלקת',
+  Spasms: 'עוויתות', Dislocation: 'פריקה', Discomfort: 'אי נוחות', Tightness: 'תפיסה', Impingement: 'צביטה',
+  Right: 'ימין', Left: 'שמאל',
+};
+const he = w => (w && HE[w]) || w || '';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- One-time setup: checks every hour ----------
+function setup() {
+  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('checkAll').timeBased().everyHours(1).create();
+  MailApp.sendEmail({ to: me(), subject: '🏀 סוכן NBA – ההתראות מוכנות',
+    htmlBody: wrap('<h2 style="margin:0 0 8px">ההתראות מוכנות ✓</h2><p>עכשיו פרסם את הקוד (Deploy → Web app) והדבק את הכתובת באתר. מכאן כל "עקוב" באתר ישלח לך מייל פתיחה, ותקבל מייל אחרי כל משחק וכשמצב הבריאות משתנה.</p>') });
+}
+function me() { return Session.getEffectiveUser().getEmail(); }
+
+// ---------- Called by the website ----------
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  if (p.key !== KEY) return out({ ok: false, error: 'wrong key' });
+  try {
+    if (p.action === 'follow') { addPlayer({ id: p.id, teamId: p.teamId, name: p.name }); sendWelcome(p.id); }
+    else if (p.action === 'unfollow') removePlayer(p.id);
+    return out({ ok: true, players: getList().map(x => x.name) });
+  } catch (err) {
+    return out({ ok: false, error: String(err) });
+  }
+}
+function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+// ---------- Saved state ----------
+const props = () => PropertiesService.getScriptProperties();
+function getList() { return JSON.parse(props().getProperty('list') || '[]'); }
+function setList(l) { props().setProperty('list', JSON.stringify(l)); }
+function getState(id) { return JSON.parse(props().getProperty('st_' + id) || 'null'); }
+function setState(id, s) { props().setProperty('st_' + id, JSON.stringify(s)); }
+function withLock(fn) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function addPlayer(pl) {
+  withLock(() => { const l = getList().filter(x => x.id !== String(pl.id)); l.push({ id: String(pl.id), teamId: String(pl.teamId), name: pl.name }); setList(l); });
+}
+function removePlayer(id) {
+  withLock(() => { setList(getList().filter(x => x.id !== String(id))); props().deleteProperty('st_' + id); });
+}
+
+// ---------- ESPN data ----------
+function getJSON(url) { return JSON.parse(UrlFetchApp.fetch(url, { muteHttpExceptions: true }).getContentText()); }
+let INJ = null;
+function injuries() {
+  if (INJ) return INJ;
+  const j = getJSON(SITE + '/injuries'); INJ = {};
+  (j.injuries || []).forEach(team => (team.injuries || []).forEach(inj => {
+    const a = inj.athlete || {};
+    const href = (a.links && a.links[0] && a.links[0].href) || (a.headshot && a.headshot.href) || '';
+    const m = href.match(/\/id\/(\d+)/) || href.match(/players\/full\/(\d+)/);
+    if (!m) return;
+    const d = inj.details || {};
+    INJ[m[1]] = { status: inj.status, short: inj.shortComment, date: inj.date, type: d.type, detail: d.detail, side: d.side, returnDate: d.returnDate };
+  }));
+  return INJ;
+}
+function gameRows(gl) {
+  const idx = n => gl.names.indexOf(n);
+  const I = { min: idx('minutes'), fg: idx('fieldGoalsMade-fieldGoalsAttempted'), ft: idx('freeThrowsMade-freeThrowsAttempted'),
+    reb: idx('totalRebounds'), ast: idx('assists'), blk: idx('blocks'), stl: idx('steals'), to: idx('turnovers'), pts: idx('points') };
+  let types = (gl.seasonTypes || []).filter(s => !/preseason/i.test(s.displayName));
+  if (!types.length) types = gl.seasonTypes || [];
+  const rows = [];
+  if (!types[0]) return rows;
+  (types[0].categories || []).forEach(cat => (cat.events || []).forEach(ev => {
+    const info = gl.events[ev.eventId] || {}, s = ev.stats;
+    const num = i => parseFloat(s[i]) || 0, pair = i => (s[i] || '0-0').split('-').map(Number);
+    const fg = pair(I.fg), ft = pair(I.ft);
+    const r = { id: ev.eventId, min: num(I.min), pts: num(I.pts), reb: num(I.reb), ast: num(I.ast), stl: num(I.stl), blk: num(I.blk), to: num(I.to) };
+    r.eff = r.pts + r.reb + r.ast + r.stl + r.blk - (fg[1] - fg[0]) - (ft[1] - ft[0]) - r.to;
+    r.date = info.gameDate; r.atVs = info.atVs; r.result = info.gameResult; r.score = info.score;
+    r.opp = info.opponent ? info.opponent.displayName : '';
+    rows.push(r);
+  }));
+  rows.sort((a, b) => new Date(b.date) - new Date(a.date));
+  return rows;
+}
+function playerData(pl) {
+  const ov = getJSON(`${WEB}/${pl.id}/overview`);
+  const games = gameRows(getJSON(`${WEB}/${pl.id}/gamelog`));
+  const sch = getJSON(`${SITE}/teams/${pl.teamId}/schedule`);
+  const avg = {};
+  const st = ov.statistics;
+  if (st && st.splits && st.splits[0]) st.labels.forEach((lab, i) => { avg[lab] = st.splits[0].stats[i]; });
+  if (games.length) avg.EFF = (games.reduce((s, g) => s + g.eff, 0) / games.length).toFixed(1);
+  let next = null;
+  (sch.events || []).some(e => {
+    if (new Date(e.date) <= new Date() || e.competitions[0].status.type.state !== 'pre') return false;
+    const comp = e.competitions[0].competitors;
+    const us = comp.filter(c => c.team.id === String(pl.teamId))[0] || comp[0];
+    const them = comp.filter(c => c !== us)[0];
+    next = { date: new Date(e.date), opp: them.team.displayName, home: us.homeAway === 'home' };
+    return true;
+  });
+  return { pl, inj: injuries()[pl.id] || null, avg, games, next, team: sch.team ? sch.team.displayName : '' };
+}
+
+// ---------- Hourly check (R10, R11) ----------
+function checkAll() {
+  getList().forEach(pl => {
+    try {
+      const d = playerData(pl), st = getState(pl.id), key = statusKey(d.inj), last = d.games[0];
+      if (st) {
+        if (st.inj !== key) send(d, (key === 'fit' ? '✅ ' + pl.name + ' חזר להיות כשיר' : '🚑 ' + pl.name + ' – ' + health(d.inj).label), injuryHtml(d));
+        if (last && last.id !== st.game && new Date() - new Date(last.date) < 3 * 864e5) send(d, gameSubject(pl, last), gameHtml(d, last));
+      }
+      setState(pl.id, { inj: key, game: last ? last.id : null });
+    } catch (err) { console.log(pl.name + ': ' + err); }
+  });
+}
+
+// ---------- Welcome email when you click "follow" (R12) ----------
+function sendWelcome(id) {
+  const pl = getList().filter(x => x.id === String(id))[0];
+  if (!pl) return;
+  const d = playerData(pl);
+  send(d, '🏀 ' + pl.name + ' – התחלת מעקב: ' + health(d.inj).label, welcomeHtml(d));
+  setState(pl.id, { inj: statusKey(d.inj), game: d.games[0] ? d.games[0].id : null });
+}
+
+// ---------- Building the emails ----------
+const statusKey = inj => (inj ? inj.status : 'fit');
+function health(inj) {
+  if (!inj) return { label: 'כשיר', color: '#1f9d55', bg: '#e3f6ea' };
+  if (inj.status === 'Out') return { label: 'פצוע – לא משחק', color: '#d6342b', bg: '#fde7e5' };
+  if (inj.status === 'Day-To-Day') return { label: 'בספק (יום-יום)', color: '#b7791f', bg: '#fdf3dc' };
+  return { label: inj.status, color: '#b7791f', bg: '#fdf3dc' };
+}
+function when(date) {
+  return DAYS[+Utilities.formatDate(date, TZ, 'u')] + ' ' + Utilities.formatDate(date, TZ, 'd/M') + ' בשעה ' + Utilities.formatDate(date, TZ, 'HH:mm');
+}
+function daysLeft(ymd) {
+  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  return Math.round((Date.parse(ymd) - Date.parse(today)) / 864e5);
+}
+function send(d, subject, body) {
+  MailApp.sendEmail({ to: me(), subject, htmlBody: wrap(head(d) + body + `<p style="margin-top:18px"><a href="https://www.espn.com/nba/player/_/id/${d.pl.id}" style="color:#e8590c">לעמוד השחקן ב-ESPN ←</a></p>`) });
+}
+function wrap(inner) {
+  return `<div dir="rtl" style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#16202e;line-height:1.5">${inner}<p style="color:#8a96a8;font-size:12px;margin-top:24px">🏀 סוכן NBA · נתונים מ-ESPN</p></div>`;
+}
+function head(d) {
+  return `<table role="presentation" style="margin-bottom:12px"><tr>
+    <td><img src="https://a.espncdn.com/i/headshots/nba/players/full/${d.pl.id}.png" width="80" style="border-radius:50%;background:#eef1f6"></td>
+    <td style="padding-right:12px"><div style="font-size:22px;font-weight:bold" dir="ltr">${esc(d.pl.name)}</div><div style="color:#5d6b7e">${esc(d.team)}</div></td>
+  </tr></table>`;
+}
+function healthBox(inj) {
+  const h = health(inj);
+  let html = `<div style="background:${h.bg};color:${h.color};padding:10px 14px;border-radius:10px;font-size:18px;font-weight:bold">● ${h.label}</div>`;
+  if (inj) {
+    const what = [he(inj.type), he(inj.detail), inj.side ? '(' + he(inj.side) + ')' : ''].filter(Boolean).join(' ') || 'לא פורסם';
+    let left = 'לא ידוע';
+    if (inj.returnDate) { const n = daysLeft(inj.returnDate); left = n > 1 ? n + ' ימים' : n === 1 ? 'יום אחד' : n === 0 ? 'היום' : 'בקרוב'; }
+    html += `<p style="margin:10px 0 4px"><b>פציעה:</b> ${esc(what)}<br><b>צפי חזרה:</b> ${inj.returnDate ? esc(inj.returnDate.split('-').reverse().join('/')) : 'לא ידוע'} · <b>נשאר:</b> ${left}</p>`;
+    if (inj.short) html += `<p dir="ltr" style="text-align:left;color:#5d6b7e;margin:4px 0">${esc(inj.short)}</p>`;
+  }
+  return html;
+}
+function avgBox(avg) {
+  const tiles = [['PTS', 'נקודות'], ['REB', 'ריבאונדים'], ['AST', 'אסיסטים'], ['STL', 'חטיפות'], ['BLK', 'חסימות'], ['TO', 'איבודים'], ['EFF', 'מדד'], ['MIN', 'דקות']]
+    .filter(t => avg[t[0]] != null);
+  if (!tiles.length) return '<p>אין עדיין נתונים לעונה.</p>';
+  return `<h3 style="margin:18px 0 6px">📊 ממוצעים העונה${avg.GP ? ' (' + avg.GP + ' משחקים)' : ''}</h3>
+    <table style="border-collapse:collapse;text-align:center;width:100%"><tr>${tiles.map(t => `<td style="padding:6px;border:1px solid #dde3ec"><div style="font-size:20px;font-weight:bold">${esc(avg[t[0]])}</div><div style="font-size:12px;color:#5d6b7e">${t[1]}</div></td>`).join('')}</tr></table>`;
+}
+function gamesTable(rows) {
+  const th = s => `<th style="padding:5px;border-bottom:1px solid #dde3ec;font-size:12px;color:#5d6b7e">${s}</th>`;
+  const td = s => `<td style="padding:5px;border-bottom:1px solid #dde3ec;text-align:center">${s}</td>`;
+  return `<table style="border-collapse:collapse;width:100%;font-size:14px"><tr>${['תאריך', 'יריב', 'תוצאה', 'דק\'', 'נק\'', 'ריב\'', 'אס\'', 'חט\'', 'חס\'', 'איב\'', 'מדד'].map(th).join('')}</tr>
+    ${rows.map(g => `<tr>${td(Utilities.formatDate(new Date(g.date), TZ, 'd/M'))}${td('<span dir="ltr">' + esc((g.atVs || '') + ' ' + g.opp) + '</span>')}${td('<b style="color:' + (g.result === 'W' ? '#1f9d55' : '#d6342b') + '">' + (g.result === 'W' ? 'נ' : 'ה') + '</b> ' + esc(g.score || ''))}${[g.min, '<b>' + g.pts + '</b>', g.reb, g.ast, g.stl, g.blk, g.to, '<b>' + g.eff + '</b>'].map(td).join('')}</tr>`).join('')}</table>`;
+}
+function nextLine(d) {
+  const ng = d.next ? `${d.next.home ? 'נגד' : 'בחוץ נגד'} <b dir="ltr">${esc(d.next.opp)}</b>, ${when(d.next.date)} (שעון ישראל)` : '';
+  let text;
+  if (d.inj && d.inj.status === 'Out') text = `השחקן בחוץ כרגע. תקבל מייל כשמצב הפציעה ישתנה, ואחרי המשחק הבא שהוא ישחק.${ng ? '<br>המשחק הבא של הקבוצה: ' + ng + '.' : ''}`;
+  else if (d.next) text = `העדכון הבא יגיע אחרי המשחק ${ng}.`;
+  else text = 'אין משחקים קרובים בלוח. תקבל מייל אחרי המשחק הבא שלו, או אם ייפצע.';
+  return `<div style="background:#fff1e8;border-right:4px solid #e8590c;padding:10px 14px;border-radius:8px;margin-top:18px">📅 ${text}</div>`;
+}
+function welcomeHtml(d) {
+  return `<p style="margin:0 0 10px">התחלת לעקוב אחרי השחקן. זה המצב שלו נכון לעכשיו:</p>${healthBox(d.inj)}${avgBox(d.avg)}
+    ${d.games.length ? '<h3 style="margin:18px 0 6px">🔥 3 המשחקים האחרונים</h3>' + gamesTable(d.games.slice(0, 3)) : ''}${nextLine(d)}`;
+}
+function gameSubject(pl, g) {
+  return `📊 ${pl.name} ${g.result === 'W' ? 'ניצח' : 'הפסיד'} ${g.atVs || ''} ${g.opp}: ${g.pts} נק', ${g.reb} ריב', ${g.ast} אס'`;
+}
+function gameHtml(d, g) {
+  return `<h3 style="margin:0 0 6px">${g.result === 'W' ? '✅ ניצחון' : '❌ הפסד'} ${esc(g.score || '')} <span dir="ltr">${esc((g.atVs || '') + ' ' + g.opp)}</span></h3>
+    ${gamesTable([g])}${healthBox(d.inj)}${avgBox(d.avg)}${nextLine(d)}`;
+}
+function injuryHtml(d) {
+  return `${healthBox(d.inj)}${avgBox(d.avg)}${nextLine(d)}`;
+}
+</script>
+
+<script>
+// ---------- Helpers ----------
+const $app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const loading = text => `<div class="msg"><span class="spinner"></span>${esc(text || 'טוען…')}</div>`;
+const errorBox = () => `<div class="msg err">אין חיבור למקור הנתונים – נסה שוב <br><br><button onclick="route()">🔄 נסה שוב</button></div>`;
+const initials = name => String(name || '?').split(' ').map(w => w[0]).slice(0, 2).join('');
+function face(url, name, big) {
+  const cls = 'face' + (big ? ' big' : '');
+  const fallback = `<div class="${cls}">${esc(initials(name))}</div>`;
+  if (!url) return fallback;
+  return `<img class="${cls}" src="${esc(url)}" alt="" loading="lazy" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(fallback)}">`;
+}
+
+// ---------- Saved data (localStorage, R8) ----------
+function load(name, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(name)); return v == null ? fallback : v; }
+  catch (e) { return fallback; }
+}
+function save(name, value) {
+  try { localStorage.setItem(name, JSON.stringify(value)); } catch (e) {}
+}
+
+// ---------- ESPN data ----------
+const SITE = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
+const WEB = 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes';
+const cache = {};
+function getJSON(url) {
+  if (!cache[url]) {
+    cache[url] = fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .catch(e => { delete cache[url]; throw e; });
+  }
+  return cache[url];
+}
+
+// The 30 teams are built in: ESPN's team-list address does not allow browser requests (R1).
+// [ESPN id, name, logo code, team color]
+const TEAMS = [
+  ['1', 'Atlanta Hawks', 'atl', 'c8102e'], ['2', 'Boston Celtics', 'bos', '008348'],
+  ['17', 'Brooklyn Nets', 'bkn', '000000'], ['30', 'Charlotte Hornets', 'cha', '008ca8'],
+  ['4', 'Chicago Bulls', 'chi', 'ce1141'], ['5', 'Cleveland Cavaliers', 'cle', '860038'],
+  ['6', 'Dallas Mavericks', 'dal', '0064b1'], ['7', 'Denver Nuggets', 'den', '0e2240'],
+  ['8', 'Detroit Pistons', 'det', '1d428a'], ['9', 'Golden State Warriors', 'gs', 'fdb927'],
+  ['10', 'Houston Rockets', 'hou', 'ce0e2d'], ['11', 'Indiana Pacers', 'ind', '0c2340'],
+  ['12', 'LA Clippers', 'lac', '12173f'], ['13', 'Los Angeles Lakers', 'lal', '552583'],
+  ['29', 'Memphis Grizzlies', 'mem', '5d76a9'], ['14', 'Miami Heat', 'mia', '98002e'],
+  ['15', 'Milwaukee Bucks', 'mil', '00471b'], ['16', 'Minnesota Timberwolves', 'min', '266092'],
+  ['3', 'New Orleans Pelicans', 'no', '0a2240'], ['18', 'New York Knicks', 'ny', '1d428a'],
+  ['25', 'Oklahoma City Thunder', 'okc', '007ac1'], ['19', 'Orlando Magic', 'orl', '0150b5'],
+  ['20', 'Philadelphia 76ers', 'phi', '1d428a'], ['21', 'Phoenix Suns', 'phx', '29127a'],
+  ['22', 'Portland Trail Blazers', 'por', 'e03a3e'], ['23', 'Sacramento Kings', 'sac', '5a2d81'],
+  ['24', 'San Antonio Spurs', 'sa', '000000'], ['28', 'Toronto Raptors', 'tor', 'd91244'],
+  ['26', 'Utah Jazz', 'utah', '4e008e'], ['27', 'Washington Wizards', 'wsh', 'e31837'],
+].map(([id, name, code, color]) => ({ id, name, color: '#' + color, logo: `https://a.espncdn.com/i/teamlogos/nba/500/${code}.png` }));
+async function getTeams() { return TEAMS; }
+async function getTeam(id) {
+  return (await getTeams()).find(t => t.id === String(id));
+}
+
+// All injuries in the league, by player id (R2, R3)
+async function getInjuries() {
+  const j = await getJSON(SITE + '/injuries');
+  const map = {};
+  for (const team of j.injuries || []) {
+    for (const inj of team.injuries || []) {
+      const a = inj.athlete || {};
+      const href = (a.links && a.links[0] && a.links[0].href) || (a.headshot && a.headshot.href) || '';
+      const m = href.match(/\/id\/(\d+)/) || href.match(/players\/full\/(\d+)/);
+      if (!m) continue;
+      const d = inj.details || {};
+      map[m[1]] = {
+        status: inj.status, short: inj.shortComment, long: inj.longComment, date: inj.date,
+        type: d.type, detail: d.detail, side: d.side, returnDate: d.returnDate,
+      };
+    }
+  }
+  return map;
+}
+
+async function getRoster(teamId) {
+  const j = await getJSON(`${SITE}/teams/${teamId}/roster`);
+  let list = j.athletes || [];
+  if (list[0] && list[0].items) list = list.flatMap(g => g.items);
+  return list.map(a => ({
+    id: a.id, name: a.displayName, jersey: a.jersey,
+    pos: a.position ? a.position.abbreviation : '',
+    headshot: a.headshot ? a.headshot.href : '',
+  }));
+}
+
+// ---------- Health (R3) ----------
+const HE = {
+  Ankle: 'קרסול', Knee: 'ברך', Hamstring: 'שריר ירך אחורי', Back: 'גב', 'Lower Back': 'גב תחתון', Foot: 'כף רגל',
+  Toe: 'בוהן', Hip: 'ירך', Calf: 'שוק', Shoulder: 'כתף', Wrist: 'שורש כף היד', Hand: 'יד', Groin: 'מפשעה',
+  Illness: 'מחלה', Concussion: 'זעזוע מוח', Achilles: 'גיד אכילס', Thumb: 'אגודל', Finger: 'אצבע', Elbow: 'מרפק',
+  Quadriceps: 'שריר ירך קדמי', Rest: 'מנוחה', Personal: 'סיבות אישיות', Abdomen: 'בטן', Neck: 'צוואר',
+  Shin: 'שוק', Oblique: 'שרירי בטן צדדיים', Leg: 'רגל', Chest: 'חזה', Head: 'ראש', Eye: 'עין', Face: 'פנים',
+  Rib: 'צלעות', Heel: 'עקב', Pelvis: 'אגן', Forearm: 'אמה', 'Not Injury Related': 'לא פציעה',
+  Sprain: 'נקע', Strain: 'מתיחה', Soreness: 'כאבים', Fracture: 'שבר', Tear: 'קרע', Surgery: 'ניתוח',
+  Contusion: 'חבלה', Bruise: 'חבלה', Tendinitis: 'דלקת בגיד', Tendinopathy: 'דלקת בגיד', Inflammation: 'דלקת',
+  Spasms: 'עוויתות', Dislocation: 'פריקה', Discomfort: 'אי נוחות', Tightness: 'תפיסה', Impingement: 'צביטה',
+  Right: 'ימין', Left: 'שמאל',
+};
+const he = w => (w && HE[w]) || w || '';
+
+function healthOf(inj) {
+  if (!inj) return { cls: 'good', label: 'כשיר', tag: '' };
+  if (inj.status === 'Out') return { cls: 'bad', label: 'פצוע – לא משחק', tag: 'פצוע' };
+  if (inj.status === 'Day-To-Day') return { cls: 'warn', label: 'בספק (יום-יום)', tag: 'בספק' };
+  return { cls: 'warn', label: inj.status, tag: inj.status };
+}
+function israelToday() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date()); // YYYY-MM-DD
+}
+function daysUntil(ymd) {
+  return Math.round((Date.parse(ymd) - Date.parse(israelToday())) / 864e5);
+}
+const fmtDate = (iso, withTime) => new Intl.DateTimeFormat('he-IL', Object.assign(
+  { timeZone: 'Asia/Jerusalem', weekday: 'short', day: 'numeric', month: 'numeric' },
+  withTime ? { hour: '2-digit', minute: '2-digit' } : {})).format(new Date(iso));
+const fmtDay = ymd => new Intl.DateTimeFormat('he-IL', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(ymd + 'T00:00:00Z'));
+
+// ---------- Router ----------
+let routeId = 0;
+window.addEventListener('hashchange', route);
+function route() {
+  const id = ++routeId;
+  const parts = location.hash.replace(/^#\/?/, '').split('/');
+  window.scrollTo(0, 0);
+  if (parts[0] === 'team' && parts[1] && parts[2] === 'player' && parts[3]) return playerScreen(id, parts[1], parts[3]);
+  if (parts[0] === 'team' && parts[1]) return teamScreen(id, parts[1]);
+  return homeScreen(id);
+}
+
+// ---------- Home: my players + teams (R1, R8) ----------
+async function homeScreen(id) {
+  $app.innerHTML = `<div id="mine"></div><div id="mail"></div><h2>בחר קבוצה</h2><div id="teams">${loading('טוען קבוצות…')}</div>`;
+  renderMine(id);
+  renderMail();
+  try {
+    const teams = await getTeams();
+    if (id !== routeId) return;
+    document.getElementById('teams').innerHTML = `<div class="teams">${teams.map(t => `
+      <a class="card team" href="#team/${t.id}">
+        <img class="logo" src="${esc(t.logo)}" alt="">
+        <b>${esc(t.name)}</b>
+      </a>`).join('')}</div>`;
+  } catch (e) {
+    if (id === routeId) document.getElementById('teams').innerHTML = errorBox();
+  }
+}
+async function renderMine(id) {
+  const follow = load('nba.follow', []);
+  const box = document.getElementById('mine');
+  if (!follow.length) return;
+  box.innerHTML = `<h2>⭐ השחקנים שלי</h2>${loading()}`;
+  let inj = {};
+  try { inj = await getInjuries(); } catch (e) {}
+  if (id !== routeId) return;
+  box.innerHTML = `<h2>⭐ השחקנים שלי</h2><div class="players">${follow.map(p => {
+    const h = healthOf(inj[p.id]);
+    return `<a class="card pl" href="#team/${p.teamId}/player/${p.id}">
+      ${face(p.headshot, p.name)}
+      <div class="info"><div class="name en">${esc(p.name)}</div><div class="sub">${esc(p.teamName || '')}</div></div>
+      <span class="tag ${h.cls}">${h.tag || 'כשיר'}</span>
+    </a>`;
+  }).join('')}</div>`;
+}
+
+// ---------- Team: roster (R2) ----------
+async function teamScreen(id, teamId) {
+  $app.innerHTML = `<a class="btn back" href="#">→ כל הקבוצות</a>${loading('טוען סגל…')}`;
+  try {
+    const [team, roster] = await Promise.all([getTeam(teamId), getRoster(teamId)]);
+    let inj = {};
+    try { inj = await getInjuries(); } catch (e) {}
+    if (id !== routeId) return;
+    if (!team) throw new Error('no team');
+    roster.sort((a, b) => a.name.localeCompare(b.name));
+    $app.innerHTML = `
+      <a class="btn back" href="#">→ כל הקבוצות</a>
+      <div class="card teamhead" style="--team:${esc(team.color)}">
+        <img class="logo" src="${esc(team.logo)}" alt="">
+        <div><h2>${esc(team.name)}</h2><div class="muted">בחר שחקן · ${roster.length} שחקנים בסגל</div></div>
+      </div>
+      <h2>הסגל</h2>
+      <div class="players">${roster.map(p => {
+        const h = healthOf(inj[p.id]);
+        return `<a class="card pl" href="#team/${team.id}/player/${p.id}">
+          ${face(p.headshot, p.name)}
+          <div class="info">
+            <div class="name en">${esc(p.name)}</div>
+            <div class="sub">${p.jersey ? '#' + esc(p.jersey) + ' · ' : ''}${esc(p.pos)}</div>
+          </div>
+          ${h.tag ? `<span class="tag ${h.cls}">${esc(h.tag)}</span>` : ''}
+        </a>`;
+      }).join('')}</div>`;
+  } catch (e) {
+    if (id === routeId) $app.innerHTML = `<a class="btn back" href="#">→ כל הקבוצות</a>${errorBox()}`;
+  }
+}
+
+// ---------- Player (R3–R8) ----------
+async function playerScreen(id, teamId, playerId) {
+  const backTeam = `<a class="btn back" href="#team/${esc(teamId)}">→ חזרה לסגל</a>`;
+  $app.innerHTML = backTeam + loading('טוען שחקן…');
+  let team, player;
+  try {
+    const [t, roster] = await Promise.all([getTeam(teamId), getRoster(teamId)]);
+    team = t; player = roster.find(p => p.id === String(playerId));
+    if (!team || !player) throw new Error('not found');
+  } catch (e) {
+    if (id === routeId) $app.innerHTML = backTeam + errorBox();
+    return;
+  }
+  if (id !== routeId) return;
+
+  const seenAll = load('nba.seen', {});
+  const lastSeen = seenAll[player.id] || 0;
+  seenAll[player.id] = Date.now();
+  save('nba.seen', seenAll);
+
+  $app.innerHTML = `
+    ${backTeam}
+    <div class="card phead" style="--team:${esc(team.color)}">
+      ${face(player.headshot, player.name, true)}
+      <div class="who">
+        <h2 class="en">${esc(player.name)}</h2>
+        <div class="sub"><img class="logo" src="${esc(team.logo)}" alt="">${esc(team.name)}${player.jersey ? ' · #' + esc(player.jersey) : ''}${player.pos ? ' · ' + esc(player.pos) : ''}</div>
+      </div>
+      <div id="followBox"></div>
+    </div>
+    <div class="grid2">
+      <section class="card" id="health"><h3>🩺 מצב בריאות</h3>${loading()}</section>
+      <section class="card" id="upcoming"><h3>📅 משחקים קרובים</h3>${loading()}</section>
+      <section class="card wide" id="avg"><h3>📊 ממוצעים העונה</h3>${loading()}</section>
+      <section class="card wide" id="last3"><h3>🔥 3 המשחקים האחרונים</h3>${loading()}</section>
+      <section class="card wide" id="news"><h3>📰 כתבות על השחקן</h3>${loading()}</section>
+    </div>`;
+
+  renderFollow(player, team);
+
+  const injP = getInjuries().catch(() => null);
+  const ovP = getJSON(`${WEB}/${player.id}/overview`).catch(() => null);
+  const glP = getJSON(`${WEB}/${player.id}/gamelog`).catch(() => null);
+  const schP = getJSON(`${SITE}/teams/${team.id}/schedule`).catch(() => null);
+  const newsP = getJSON(`${SITE}/news?team=${team.id}&limit=50`).catch(() => null);
+
+  const set = (sid, html) => { if (id === routeId) { const el = document.getElementById(sid); el.innerHTML = el.querySelector('h3').outerHTML + html; } };
+  const fail = `<div class="msg err">לא הצלחנו לטעון את המידע הזה. <button onclick="route()">נסה שוב</button></div>`;
+
+  const [injMap, ov, gl, sch, news] = await Promise.all([injP, ovP, glP, schP, newsP]);
+  if (id !== routeId) return;
+  const inj = injMap ? injMap[player.id] : null;
+
+  set('health', injMap ? healthHtml(inj, ov) : fail);
+  set('upcoming', sch ? upcomingHtml(sch, team.id, inj) : fail);
+  const games = gl ? gameRows(gl) : null;
+  set('avg', ov || games ? averagesHtml(ov, games) : fail);
+  set('last3', games ? last3Html(games) : fail);
+  set('news', ov || news ? newsHtml(ov, news, player.id, lastSeen) : fail);
+}
+
+function renderFollow(player, team, note) {
+  const box = document.getElementById('followBox');
+  if (!box) return;
+  const list = load('nba.follow', []);
+  const on = list.some(p => p.id === player.id);
+  box.innerHTML = (on ? `<button id="fBtn">✓ במעקב · הפסק לעקוב</button>` : `<button class="primary" id="fBtn">⭐ עקוב</button>`) +
+    (note ? `<div class="mailmsg ${note.cls}">${esc(note.text)}</div>` : '');
+  document.getElementById('fBtn').onclick = async () => {
+    let l = load('nba.follow', []);
+    const entry = { id: player.id, name: player.name, headshot: player.headshot, teamId: team.id, teamName: team.name };
+    if (on) l = l.filter(p => p.id !== player.id);
+    else l.push(entry);
+    save('nba.follow', l);
+    if (!mailUrl()) return renderFollow(player, team);
+    // Email alerts (R12): tell the Apps Script to start or stop emailing about this player
+    renderFollow(player, team, { cls: '', text: on ? '📧 מעדכן את ההתראות…' : '📧 שולח מייל פתיחה…' });
+    try {
+      await mailCall(on ? { action: 'unfollow', id: player.id } : { action: 'follow', id: player.id, teamId: team.id, name: player.name });
+      renderFollow(player, team, { cls: 'ok', text: on ? '📧 לא יישלחו יותר מיילים עליו' : '📧 נשלח מייל פתיחה' });
+    } catch (e) {
+      renderFollow(player, team, { cls: 'err', text: '📧 לא הצלחנו לעדכן את ההתראות במייל' });
+    }
+  };
+}
+
+// ---------- Email alerts (R10–R12) ----------
+function mailKey() {
+  let k = load('nba.mailKey', null);
+  if (!k) {
+    k = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+    save('nba.mailKey', k);
+  }
+  return k;
+}
+const mailUrl = () => load('nba.mailUrl', '');
+async function mailCall(params, url) {
+  url = url || mailUrl();
+  const r = await fetch(url + '?' + new URLSearchParams(Object.assign({ key: mailKey() }, params)));
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'error');
+  return j;
+}
+const gasCode = () => document.getElementById('gasCode').textContent.trim().replace('__KEY__', mailKey());
+
+function renderMail(msg) {
+  const box = document.getElementById('mail');
+  if (!box) return;
+  const url = mailUrl();
+  const m = msg ? `<div class="mailmsg ${msg.cls}">${esc(msg.text)}</div>` : '';
+  if (url) {
+    box.innerHTML = `<details class="card mail"${msg ? ' open' : ''}>
+      <summary>📧 התראות למייל <span class="tag good">מחובר</span></summary>
+      <p>כל "עקוב" שולח לך מייל פתיחה. בנוסף מגיע מייל אחרי כל משחק של שחקן במעקב, וכשמצב הבריאות שלו משתנה (בדיקה פעם בשעה).</p>
+      <div class="row"><button id="mSync">📨 שלח מייל פתיחה על כל השחקנים שלי</button><button id="mOff">נתק</button></div>${m}
+    </details>`;
+    document.getElementById('mSync').onclick = () => syncAll(url);
+    document.getElementById('mOff').onclick = () => {
+      if (!confirm('לנתק את ההתראות? המיילים ימשיכו להגיע עד שתמחק את הפרויקט ב-script.google.com.')) return;
+      save('nba.mailUrl', ''); renderMail();
+    };
+    return;
+  }
+  box.innerHTML = `<details class="card mail"${msg ? ' open' : ''}>
+    <summary>📧 התראות למייל</summary>
+    <p>קבל מייל כשאתה מתחיל לעקוב אחרי שחקן, אחרי כל משחק שלו, וכשהוא נפצע. זה רץ בחינם ב-Google, גם כשהמחשב כבוי. התקנה חד-פעמית:</p>
+    <ol>
+      <li><button id="mCopy">📋 העתק קוד</button> <span id="mCopied" class="muted"></span></li>
+      <li>פתח את <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> (נפתח פרויקט חדש), מחק את מה שכתוב שם, הדבק (Ctrl+V) ושמור (Ctrl+S).</li>
+      <li>בשורה העליונה בחר <code>setup</code> ולחץ <code>Run</code>. אשר הרשאות: <code>Review permissions</code> ← בחר את החשבון שלך ← <code>Advanced</code> ← <code>Go to … (unsafe)</code> ← <code>Allow</code>. זה הקוד שלך, לכן Google מזהיר. יגיע אליך מייל "ההתראות מוכנות".</li>
+      <li>למעלה מימין: <code>Deploy</code> ← <code>New deployment</code> ← ליד Select type לחץ ⚙ ← <code>Web app</code>. ב-Execute as בחר <code>Me</code>, וב-Who has access בחר <code>Anyone</code> ← <code>Deploy</code>. העתק את ה-<code>Web app URL</code>.</li>
+      <li>הדבק את הכתובת כאן ולחץ "חבר":
+        <div class="row"><input id="mUrl" placeholder="https://script.google.com/macros/s/…/exec"><button class="primary" id="mGo">חבר</button></div></li>
+    </ol>${m}
+  </details>`;
+  document.getElementById('mCopy').onclick = async () => {
+    const code = gasCode();
+    try { await navigator.clipboard.writeText(code); document.getElementById('mCopied').textContent = '✓ הועתק'; }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = code; ta.readOnly = true;
+      document.getElementById('mCopied').replaceWith(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e2) {}
+    }
+  };
+  document.getElementById('mGo').onclick = async () => {
+    const u = document.getElementById('mUrl').value.trim();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) return renderMail({ cls: 'err', text: 'הכתובת צריכה להתחיל ב-https://script.google.com/ ולהסתיים ב-/exec' });
+    renderMail({ cls: '', text: 'בודק חיבור…' });
+    try {
+      await mailCall({ action: 'ping' }, u);
+      save('nba.mailUrl', u);
+      syncAll(u);
+    } catch (e) {
+      renderMail({ cls: 'err', text: 'החיבור נכשל. בדוק שבחרת Who has access: Anyone, ושהדבקת את הקוד שהעתקת מכאן.' });
+    }
+  };
+}
+
+// Send every followed player to the Apps Script; each one gets a welcome email (R12)
+async function syncAll(url) {
+  const list = load('nba.follow', []);
+  if (!list.length) return renderMail({ cls: 'ok', text: 'מחובר ✓. עכשיו לחץ "עקוב" על שחקן, ויגיע אליך מייל פתיחה.' });
+  let ok = 0;
+  for (const p of list) {
+    renderMail({ cls: '', text: `שולח מייל על ${p.name}… (${ok + 1}/${list.length})` });
+    try { await mailCall({ action: 'follow', id: p.id, teamId: p.teamId, name: p.name }, url); ok++; } catch (e) {}
+  }
+  renderMail(ok === list.length
+    ? { cls: 'ok', text: `מחובר ✓. נשלחו ${ok} מיילי פתיחה, על כל השחקנים שלך.` }
+    : { cls: 'err', text: `נשלחו ${ok} מתוך ${list.length}. נסה שוב בעוד דקה.` });
+}
+
+function healthHtml(inj, ov) {
+  const h = healthOf(inj);
+  let html = `<div class="health"><div class="hstatus ${h.cls}"><span class="dot"></span>${esc(h.label)}</div>`;
+  if (inj) {
+    const what = [he(inj.type), he(inj.detail), inj.side ? '(' + he(inj.side) + ')' : ''].filter(Boolean).join(' ');
+    let left = '—';
+    if (inj.returnDate) {
+      const d = daysUntil(inj.returnDate);
+      left = d > 1 ? `${d} ימים` : d === 1 ? 'יום אחד' : d === 0 ? 'היום' : 'בקרוב';
+    }
+    html += `<div class="facts">
+      <div class="fact"><div class="k">פציעה</div><div class="v">${esc(what || 'לא פורסם')}</div></div>
+      <div class="fact"><div class="k">צפי חזרה</div><div class="v">${inj.returnDate ? esc(fmtDay(inj.returnDate)) : 'לא ידוע'}</div></div>
+      <div class="fact"><div class="k">נשאר לפציעה</div><div class="v big">${esc(left)}</div></div>
+    </div>`;
+    if (inj.short || inj.long) {
+      html += `<div class="note"><div class="k">עדכון אחרון${inj.date ? ' · ' + esc(fmtDate(inj.date, true)) : ''}</div>
+        <div class="en">${esc(inj.short || '')}</div>
+        ${inj.long ? `<div class="en muted" style="margin-top:6px">${esc(inj.long)}</div>` : ''}</div>`;
+    }
+  } else {
+    html += `<div class="muted">לא מופיע ברשימת הפצועים של ESPN.</div>`;
+  }
+  const rw = ov && ov.rotowire;
+  if (rw && rw.headline && !(inj && inj.short === rw.headline)) {
+    html += `<div class="note"><div class="k">עדכון על השחקן</div><div class="en">${esc(rw.headline)}</div></div>`;
+  }
+  return html + '</div>';
+}
+
+function upcomingHtml(sch, teamId, inj) {
+  const now = Date.now();
+  const games = (sch.events || []).filter(e => Date.parse(e.date) > now - 3 * 3600e3 &&
+    e.competitions[0].status.type.state === 'pre').slice(0, 5);
+  if (!games.length) return `<div class="msg">אין משחקים קרובים בלוח.</div>`;
+  return `<ul class="games">${games.map(e => {
+    const comp = e.competitions[0].competitors;
+    const us = comp.find(c => c.team.id === String(teamId)) || comp[0];
+    const them = comp.find(c => c !== us);
+    const logo = them.team.logos && them.team.logos[0] ? them.team.logos[0].href : '';
+    const miss = inj && inj.status === 'Out' && inj.returnDate && e.date.slice(0, 10) < inj.returnDate;
+    return `<li>
+      <span class="ha">${us.homeAway === 'home' ? 'בית' : 'חוץ'}</span>
+      ${logo ? `<img class="mini" src="${esc(logo)}" alt="">` : ''}
+      <span class="opp en">${us.homeAway === 'home' ? 'vs' : '@'} ${esc(them.team.displayName)}</span>
+      ${miss ? '<span class="tag bad">צפוי להחמיץ</span>' : ''}
+      <span class="when">${esc(fmtDate(e.date, true))}</span>
+    </li>`;
+  }).join('')}</ul>`;
+}
+
+// Game-by-game rows from the gamelog, newest first (R4, R5)
+function gameRows(gl) {
+  const idx = name => gl.names.indexOf(name);
+  const I = {
+    min: idx('minutes'), fg: idx('fieldGoalsMade-fieldGoalsAttempted'), ft: idx('freeThrowsMade-freeThrowsAttempted'),
+    reb: idx('totalRebounds'), ast: idx('assists'), blk: idx('blocks'), stl: idx('steals'), to: idx('turnovers'), pts: idx('points'),
+  };
+  let types = (gl.seasonTypes || []).filter(s => !/preseason/i.test(s.displayName));
+  if (!types.length) types = gl.seasonTypes || [];
+  const season = types[0];
+  if (!season) return [];
+  const rows = [];
+  for (const cat of season.categories || []) {
+    for (const ev of cat.events || []) {
+      const info = gl.events[ev.eventId] || {};
+      const s = ev.stats;
+      const num = i => parseFloat(s[i]) || 0;
+      const pair = i => (s[i] || '0-0').split('-').map(Number);
+      const [fgm, fga] = pair(I.fg), [ftm, fta] = pair(I.ft);
+      const r = { min: num(I.min), pts: num(I.pts), reb: num(I.reb), ast: num(I.ast), stl: num(I.stl), blk: num(I.blk), to: num(I.to) };
+      r.eff = r.pts + r.reb + r.ast + r.stl + r.blk - (fga - fgm) - (fta - ftm) - r.to;
+      r.date = info.gameDate; r.atVs = info.atVs; r.result = info.gameResult; r.score = info.score;
+      r.opp = info.opponent ? info.opponent.abbreviation : ''; r.oppLogo = info.opponent ? info.opponent.logo : '';
+      rows.push(r);
+    }
+  }
+  rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  rows.seasonName = season.displayName;
+  return rows;
+}
+
+function averagesHtml(ov, games) {
+  const st = ov && ov.statistics;
+  const v = {};
+  if (st && st.splits && st.splits[0]) st.labels.forEach((lab, i) => { v[lab] = st.splits[0].stats[i]; });
+  const avgEff = games && games.length ? (games.reduce((s, g) => s + g.eff, 0) / games.length).toFixed(1) : null;
+  if (!Object.keys(v).length && !avgEff) return `<div class="msg">אין עדיין נתונים לעונה הזו.</div>`;
+  const tiles = [
+    ['PTS', 'נקודות'], ['REB', 'ריבאונדים'], ['AST', 'אסיסטים'], ['STL', 'חטיפות'], ['BLK', 'חסימות'],
+    ['TO', 'איבודים'], ['EFF', 'מדד יעילות'], ['MIN', 'דקות'], ['FG%', '% מהשדה'], ['3P%', '% לשלוש'], ['FT%', '% עונשין'], ['GP', 'משחקים'],
+  ];
+  v.EFF = avgEff;
+  return `<div class="stats">${tiles.filter(([k]) => v[k] != null).map(([k, name]) =>
+    `<div class="stat${k === 'EFF' ? ' hl' : ''}"><div class="v">${esc(v[k])}</div><div class="k">${name}</div></div>`).join('')}</div>
+    <div class="muted" style="font-size:.8rem;margin-top:10px">ממוצע למשחק · ${esc(games && games.seasonName || 'העונה')}. מדד יעילות = נק' + ריב' + אס' + חט' + חס' − החטאות מהשדה − החטאות עונשין − איבודים.</div>`;
+}
+
+function last3Html(games) {
+  const g3 = games.slice(0, 3);
+  if (!g3.length) return `<div class="msg">השחקן עוד לא שיחק העונה.</div>`;
+  return `<div class="tbl"><table>
+    <thead><tr><th>תאריך</th><th>יריב</th><th>תוצאה</th><th>דק'</th><th>נק'</th><th>ריב'</th><th>אס'</th><th>חט'</th><th>חס'</th><th>איב'</th><th>מדד</th></tr></thead>
+    <tbody>${g3.map(g => `<tr>
+      <td>${g.date ? esc(fmtDate(g.date)) : ''}</td>
+      <td class="opp en">${g.oppLogo ? `<img class="mini" src="${esc(g.oppLogo)}" alt="">` : ''}${esc(g.atVs || '')} ${esc(g.opp)}</td>
+      <td><span class="${g.result === 'W' ? 'w' : 'l'}">${g.result === 'W' ? 'נ' : 'ה'}</span> <span class="en">${esc(g.score || '')}</span></td>
+      <td>${g.min}</td><td><b>${g.pts}</b></td><td>${g.reb}</td><td>${g.ast}</td><td>${g.stl}</td><td>${g.blk}</td><td>${g.to}</td><td><b>${g.eff}</b></td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
+// Articles that mention the player (R7)
+function newsHtml(ov, news, playerId, lastSeen) {
+  const list = [];
+  const seen = new Set();
+  const add = a => {
+    const link = a.links && a.links.web && a.links.web.href;
+    const k = String(a.headline || '').toLowerCase().trim();
+    if (!link || !k || seen.has(link) || seen.has(k)) return;
+    seen.add(link); seen.add(k);
+    list.push({ link, headline: a.headline, desc: a.description, date: a.published, img: a.images && a.images[0] ? a.images[0].url : '' });
+  };
+  ((ov && ov.news) || []).forEach(add);
+  ((news && news.articles) || []).filter(a => (a.categories || []).some(c => c.type === 'athlete' && String(c.athleteId) === String(playerId))).forEach(add);
+  list.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  if (!list.length) return `<div class="msg">אין כתבות חדשות על השחקן.</div>`;
+  return `<div class="news">${list.slice(0, 12).map(a => {
+    const isNew = lastSeen && Date.parse(a.date) > lastSeen;
+    return `<a class="art" href="${esc(a.link)}" target="_blank" rel="noopener">
+      ${a.img ? `<img src="${esc(a.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+      <div class="body">
+        <div class="meta">${isNew ? '<span class="tag new">חדש</span>' : ''}${a.date ? esc(fmtDate(a.date)) : ''}</div>
+        <div class="hl en">${esc(a.headline)}</div>
+        ${a.desc && a.desc !== a.headline ? `<div class="en muted" style="font-size:.88rem">${esc(a.desc)}</div>` : ''}
+      </div>
+    </a>`;
+  }).join('')}</div>`;
+}
+
+route();
+</script>
+</body>
+</html>
