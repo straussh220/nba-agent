@@ -22,21 +22,26 @@ The page reads live data from ESPN every time it opens. ESPN needs no key and co
 
 Photos and logos come from ESPN's image server (`a.espncdn.com`).
 
-## Email alerts (R10–R12)
-A web page can't send email by itself, so a small **Google Apps Script** does it. It runs free on Google's servers, even when the computer is off, and sends from your Gmail to you.
-- Its code sits inside `index.html` (hidden block `gasCode`). The "העתק קוד" button copies it with your secret key filled in.
-- **"עקוב" / "הפסק לעקוב"** → the page calls the script's Web App address with the key → the script adds or removes the player and sends a welcome email.
-- **Every hour** the script checks each player: if the health status changed it sends an injury email; if there's a new game in the gamelog it sends the game stats and the next game.
-- The script remembers (in Google's PropertiesService): the list of players, and for each one the last health status and the last game it emailed about, so nothing is sent twice.
+## Email alerts for every user (R10–R13)
+A web page can't send email by itself, so ONE **Google Apps Script** does it for all users. It runs free on Google's servers and sends from the agent's Gmail as "סוכן NBA".
+- Its code sits inside `index.html` (hidden block `gasCode`). The student installs it once from the hidden `#admin` screen; its address goes into `MAIL_URL` in `index.html`. Until then the email box is hidden.
+- **Sign up**: the user types an email → the script sends "אשר את ההרשמה" (at most one per address per day) → the "אשר" link opens a page "ההרשמה אושרה ✓". Players already followed in that browser come along.
+- **"עקוב" / "הפסק לעקוב"** → the page sends email + secret id → works only after confirming → welcome email to that user only.
+- **Every hour** each followed player is checked once at ESPN; injury and after-game emails go to all its confirmed followers.
+- Every email has "הפסק לקבל מיילים"; the home box has the same button. Both delete the user.
+- The script remembers (PropertiesService): per user `u_<email>` (email, secret id, confirmed, players, link tokens, day of last confirmation email); per player `st_<id>` (last health status and last game emailed).
+- Limit: about 100 emails a day in total. The script stops sending when the daily quota is almost gone.
 
 ## What data is saved
 Saved in **localStorage** only, in this browser only:
 - `nba.follow`: a list of the players you follow `{ id, name, teamId }` (R8)
 - `nba.seen`: the time of your last visit to each player, so new articles get a "חדש" tag
-- `nba.mailKey`: the random secret key that is also inside your Apps Script code
-- `nba.mailUrl`: the Web App address of your Apps Script (empty = emails not connected)
+- `nba.email`: the email you signed up with (empty = not signed up)
+- `nba.sid`: a random secret id made in this browser; only it can change your players
+- `nba.mailOk`: whether you already confirmed
+- `nba.mailUrl`: only for testing from `#admin`; a script address that wins over `MAIL_URL`
 
-Nothing is sent anywhere.
+Only when you sign up: your email, the secret id and your followed players are sent to the student's Apps Script. Nothing else is sent anywhere.
 
 ## Key decisions
 - **Live ESPN data**: injuries and articles change every day, so a copy saved inside the file would go out of date. This is an exception to the "nothing from the internet" rule, written down in CLAUDE.md.

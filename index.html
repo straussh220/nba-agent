@@ -197,10 +197,10 @@
 
 <!-- Google Apps Script code for the email alerts (R10–R12). The page copies it with the secret key filled in. -->
 <script type="text/plain" id="gasCode">
-// ===== סוכן NBA – התראות במייל =====
-// נוצר על ידי האתר. אל תשנה את KEY.
-// התקנה: הדבק את הקוד, בחר setup למעלה ולחץ Run, אשר הרשאות, ואז Deploy → New deployment → Web app.
-const KEY = '__KEY__';
+// ===== סוכן NBA – התראות במייל לכל המשתמשים =====
+// התקנה (פעם אחת, מחשבון ה-Gmail של הסוכן): הדבק את הקוד, בחר setup למעלה ולחץ Run, אשר הרשאות,
+// ואז Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
+const FROM = 'סוכן NBA';
 const SITE = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
 const WEB = 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes';
 const TZ = 'Asia/Jerusalem';
@@ -224,44 +224,135 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 function setup() {
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('checkAll').timeBased().everyHours(1).create();
-  MailApp.sendEmail({ to: me(), subject: '🏀 סוכן NBA – ההתראות מוכנות',
-    htmlBody: wrap('<h2 style="margin:0 0 8px">ההתראות מוכנות ✓</h2><p>עכשיו פרסם את הקוד (Deploy → Web app) והדבק את הכתובת באתר. מכאן כל "עקוב" באתר ישלח לך מייל פתיחה, ותקבל מייל אחרי כל משחק וכשמצב הבריאות משתנה.</p>') });
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), name: FROM, subject: '🏀 סוכן NBA – הסקריפט מוכן',
+    htmlBody: wrap('<h2 style="margin:0 0 8px">הסקריפט מוכן ✓</h2><p>עכשיו פרסם אותו (Deploy → Web app) ותן ל-Claude את הכתובת שמסתיימת ב-/exec.</p>') });
 }
-function me() { return Session.getEffectiveUser().getEmail(); }
 
-// ---------- Called by the website ----------
+// ---------- Called by the website (R12, R13) ----------
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.key !== KEY) return out({ ok: false, error: 'wrong key' });
   try {
-    if (p.action === 'follow') { addPlayer({ id: p.id, teamId: p.teamId, name: p.name }); sendWelcome(p.id); }
-    else if (p.action === 'unfollow') removePlayer(p.id);
-    return out({ ok: true, players: getList().map(x => x.name) });
+    if (p.action === 'confirm' || p.action === 'unsub') return linkPage(p);
+    if (p.action === 'ping') return out({ ok: true });
+    // The browser id is sent as "uid": Google blocks any request with a parameter named "sid".
+    const email = cleanEmail(p.email);
+    if (!email) return out({ ok: false, error: 'bad email' });
+    if (!/^[a-f0-9]{16,64}$/.test(p.uid || '')) return out({ ok: false, error: 'bad id' });
+    if (p.action === 'subscribe') return out(subscribe(email, p.uid, p.players));
+    const u = getUser(email);
+    const mine = !!u && u.ok && u.sid === p.uid;                  // this browser signed up AND confirmed
+    if (!mine && !(u && u.pendSid === p.uid)) return out({ ok: false, error: 'unknown' });
+    if (p.action === 'status') return out({ ok: true, confirmed: mine });
+    if (!mine) return out({ ok: false, error: 'not confirmed' });
+    if (p.action === 'stop') { delUser(email); return out({ ok: true }); }
+    if (p.action === 'follow') {
+      const pl = { id: String(p.id), teamId: String(p.teamId), name: String(p.name || '') };
+      if (!/^\d+$/.test(pl.id) || !/^\d+$/.test(pl.teamId)) return out({ ok: false, error: 'bad player' });
+      changeUser(email, x => { x.players = x.players.filter(q => q.id !== pl.id); x.players.push(pl); });
+      sendWelcome(getUser(email), pl);
+      return out({ ok: true });
+    }
+    if (p.action === 'unfollow') { changeUser(email, x => { x.players = x.players.filter(q => q.id !== String(p.id)); }); return out({ ok: true }); }
+    return out({ ok: false, error: 'unknown action' });
   } catch (err) {
     return out({ ok: false, error: String(err) });
   }
 }
 function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function cleanEmail(s) {
+  s = String(s || '').trim().toLowerCase();
+  return /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/.test(s) && s.length < 100 ? s : '';
+}
+function randomId() { return Utilities.getUuid().replace(/-/g, ''); }
+const today = () => Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+
+// Sign up: save the user (not confirmed yet) and send ONE confirmation email per address per day (R13)
+function subscribe(email, sid, playersJson) {
+  let players = [];
+  try { players = JSON.parse(playersJson || '[]').filter(q => /^\d+$/.test(q.id) && /^\d+$/.test(q.teamId)).slice(0, 30)
+    .map(q => ({ id: String(q.id), teamId: String(q.teamId), name: String(q.name || '') })); } catch (err) {}
+  let sendIt = false, u;
+  withLock(() => {
+    u = getUser(email);
+    if (u && u.ok && u.sid === sid) return;                       // already signed up from this browser
+    if (!u) u = { email, ok: false, players: [], tok: randomId() };
+    u.pendSid = sid;
+    if (players.length) u.pendPlayers = players;
+    if (u.sent !== today()) { u.sent = today(); u.pendTok = randomId(); sendIt = true; }
+    setUser(u);
+  });
+  if (u.ok && u.sid === sid) return { ok: true, confirmed: true };
+  if (!sendIt) return { ok: true, confirmed: false, limit: true };
+  MailApp.sendEmail({ to: email, name: FROM, subject: '🏀 סוכן NBA – אשר את ההרשמה',
+    htmlBody: wrap(`<h2 style="margin:0 0 8px">כמעט סיימנו</h2><p>מישהו (כנראה אתה) ביקש לקבל לכתובת הזאת התראות על שחקני NBA.</p>
+      <p><a href="${link('confirm', email, u.pendTok)}" style="display:inline-block;background:#e8590c;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:18px">אשר את ההרשמה ✓</a></p>
+      <p style="color:#5d6b7e">לא ביקשת? פשוט התעלם מהמייל הזה ולא יגיעו מיילים נוספים.</p>`) });
+  return { ok: true, confirmed: false };
+}
+
+// Links inside the emails open a small Hebrew page
+function link(action, email, tok) {
+  return ScriptApp.getService().getUrl() + '?action=' + action + '&e=' + encodeURIComponent(email) + '&t=' + tok;
+}
+function linkPage(p) {
+  const email = cleanEmail(p.e), u = email && getUser(email);
+  let title = 'הקישור לא בתוקף', text = 'אולי כבר השתמשת בו. אפשר להירשם שוב מהאתר.';
+  if (u && p.action === 'confirm' && p.t && p.t === u.pendTok) {
+    changeUser(email, x => { x.ok = true; x.sid = x.pendSid; x.pendTok = null;
+      (x.pendPlayers || []).forEach(q => { if (!x.players.some(r => r.id === q.id)) x.players.push(q); }); x.pendPlayers = null; });
+    title = 'ההרשמה אושרה ✓'; text = 'מעכשיו כל "עקוב" באתר ישלח לך מייל פתיחה, ותקבל מייל אחרי כל משחק של שחקן במעקב וכשמצב הבריאות שלו משתנה.';
+  } else if (p.action === 'unsub' && (!u || p.t === u.tok)) {
+    if (u) delUser(email);
+    title = 'הוסרת ✓'; text = 'לא יגיעו אליך יותר מיילים מסוכן NBA.';
+  }
+  return HtmlService.createHtmlOutput(`<meta name="viewport" content="width=device-width,initial-scale=1">${wrap(`<h1 style="margin-top:40px">${title}</h1><p style="font-size:18px">${text}</p>`)}`)
+    .setTitle('סוכן NBA');
+}
 
 // ---------- Saved state ----------
 const props = () => PropertiesService.getScriptProperties();
-function getList() { return JSON.parse(props().getProperty('list') || '[]'); }
-function setList(l) { props().setProperty('list', JSON.stringify(l)); }
+function getUser(email) { return JSON.parse(props().getProperty('u_' + email) || 'null'); }
+function setUser(u) { props().setProperty('u_' + u.email, JSON.stringify(u)); }
+function delUser(email) { withLock(() => props().deleteProperty('u_' + email)); }
+function changeUser(email, fn) { withLock(() => { const u = getUser(email); if (u) { fn(u); setUser(u); } }); }
+function allUsers() {
+  const all = props().getProperties();
+  return Object.keys(all).filter(k => k.indexOf('u_') === 0).map(k => JSON.parse(all[k]));
+}
 function getState(id) { return JSON.parse(props().getProperty('st_' + id) || 'null'); }
 function setState(id, s) { props().setProperty('st_' + id, JSON.stringify(s)); }
 function withLock(fn) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { return fn(); } finally { lock.releaseLock(); }
 }
-function addPlayer(pl) {
-  withLock(() => { const l = getList().filter(x => x.id !== String(pl.id)); l.push({ id: String(pl.id), teamId: String(pl.teamId), name: pl.name }); setList(l); });
-}
-function removePlayer(id) {
-  withLock(() => { setList(getList().filter(x => x.id !== String(id))); props().deleteProperty('st_' + id); });
-}
 
 // ---------- ESPN data ----------
-function getJSON(url) { return JSON.parse(UrlFetchApp.fetch(url, { muteHttpExceptions: true }).getContentText()); }
+// ESPN sometimes answers Google's servers with an HTML "Access Denied" page instead of data
+// (site.api.espn.com did, site.web.api.espn.com didn't). Then we try the same address on ESPN's other server.
+function fetchJSON(url) {
+  const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { Accept: 'application/json' } });
+  const text = r.getContentText();
+  if (r.getResponseCode() !== 200 || !/^\s*[\[{]/.test(text)) throw new Error('ESPN ' + r.getResponseCode() + ' ' + url.replace(/^https:\/\//, '').slice(0, 60));
+  return JSON.parse(text);
+}
+function getJSON(url) {
+  try { return fetchJSON(url); }
+  catch (err) {
+    if (url.indexOf('://site.web.api.espn.com') > 0) return fetchJSON(url.replace('://site.web.api.espn.com', '://site.api.espn.com'));
+    if (url.indexOf('://site.api.espn.com') > 0) return fetchJSON(url.replace('://site.api.espn.com', '://site.web.api.espn.com'));
+    throw err;
+  }
+}
+// Run this from the editor (choose testEspn → Run) to see which ESPN addresses answer Google.
+function testEspn() {
+  const id = '4432166', team = '8';   // Cade Cunningham, Detroit Pistons
+  [SITE + '/injuries', `${SITE}/teams/${team}/schedule`, `${WEB}/${id}/overview`, `${WEB}/${id}/gamelog`].forEach(u => {
+    try { fetchJSON(u); console.log('OK   ' + u); }
+    catch (err) {
+      try { getJSON(u); console.log('OK (other ESPN server) ' + u); } catch (err2) { console.log('FAIL ' + u + ' → ' + err2.message); }
+    }
+  });
+}
 let INJ = null;
 function injuries() {
   if (INJ) return INJ;
@@ -297,10 +388,14 @@ function gameRows(gl) {
   rows.sort((a, b) => new Date(b.date) - new Date(a.date));
   return rows;
 }
+// If one ESPN part fails, the rest still works; "partial" tells the hourly check to wait for the next hour.
 function playerData(pl) {
-  const ov = getJSON(`${WEB}/${pl.id}/overview`);
-  const games = gameRows(getJSON(`${WEB}/${pl.id}/gamelog`));
-  const sch = getJSON(`${SITE}/teams/${pl.teamId}/schedule`);
+  let partial = false;
+  const safe = (url, empty) => { try { return getJSON(url); } catch (err) { console.log(err.message); partial = true; return empty; } };
+  const ov = safe(`${WEB}/${pl.id}/overview`, {});
+  const gl = safe(`${WEB}/${pl.id}/gamelog`, null);
+  const games = gl ? gameRows(gl) : [];
+  const sch = safe(`${SITE}/teams/${pl.teamId}/schedule`, {});
   const avg = {};
   const st = ov.statistics;
   if (st && st.splits && st.splits[0]) st.labels.forEach((lab, i) => { avg[lab] = st.splits[0].stats[i]; });
@@ -314,30 +409,38 @@ function playerData(pl) {
     next = { date: new Date(e.date), opp: them.team.displayName, home: us.homeAway === 'home' };
     return true;
   });
-  return { pl, inj: injuries()[pl.id] || null, avg, games, next, team: sch.team ? sch.team.displayName : '' };
+  return { pl, inj: injuries()[pl.id] || null, avg, games, next, team: sch.team ? sch.team.displayName : '', partial };
 }
 
 // ---------- Hourly check (R10, R11) ----------
+// Each player is checked ONCE, and the email goes to every confirmed user who follows him.
 function checkAll() {
-  getList().forEach(pl => {
+  const fans = {};   // player id → { pl, users: [...] }
+  allUsers().filter(u => u.ok).forEach(u => u.players.forEach(pl => {
+    (fans[pl.id] = fans[pl.id] || { pl, users: [] }).users.push(u);
+  }));
+  Object.keys(fans).forEach(id => {
+    const pl = fans[id].pl;
     try {
       const d = playerData(pl), st = getState(pl.id), key = statusKey(d.inj), last = d.games[0];
+      if (d.partial) return;                                      // ESPN didn't fully answer: try again next hour
       if (st) {
-        if (st.inj !== key) send(d, (key === 'fit' ? '✅ ' + pl.name + ' חזר להיות כשיר' : '🚑 ' + pl.name + ' – ' + health(d.inj).label), injuryHtml(d));
-        if (last && last.id !== st.game && new Date() - new Date(last.date) < 3 * 864e5) send(d, gameSubject(pl, last), gameHtml(d, last));
+        if (st.inj !== key) sendAll(fans[id].users, d, (key === 'fit' ? '✅ ' + pl.name + ' חזר להיות כשיר' : '🚑 ' + pl.name + ' – ' + health(d.inj).label), injuryHtml(d));
+        if (last && last.id !== st.game && new Date() - new Date(last.date) < 3 * 864e5) sendAll(fans[id].users, d, gameSubject(pl, last), gameHtml(d, last));
       }
       setState(pl.id, { inj: key, game: last ? last.id : null });
     } catch (err) { console.log(pl.name + ': ' + err); }
   });
 }
+function sendAll(users, d, subject, body) {
+  users.forEach(u => { if (MailApp.getRemainingDailyQuota() > 5) send(u, d, subject, body); });
+}
 
 // ---------- Welcome email when you click "follow" (R12) ----------
-function sendWelcome(id) {
-  const pl = getList().filter(x => x.id === String(id))[0];
-  if (!pl) return;
+function sendWelcome(u, pl) {
   const d = playerData(pl);
-  send(d, '🏀 ' + pl.name + ' – התחלת מעקב: ' + health(d.inj).label, welcomeHtml(d));
-  setState(pl.id, { inj: statusKey(d.inj), game: d.games[0] ? d.games[0].id : null });
+  send(u, d, '🏀 ' + pl.name + ' – התחלת מעקב: ' + health(d.inj).label, welcomeHtml(d));
+  if (!getState(pl.id) && !d.partial) setState(pl.id, { inj: statusKey(d.inj), game: d.games[0] ? d.games[0].id : null });
 }
 
 // ---------- Building the emails ----------
@@ -355,8 +458,9 @@ function daysLeft(ymd) {
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   return Math.round((Date.parse(ymd) - Date.parse(today)) / 864e5);
 }
-function send(d, subject, body) {
-  MailApp.sendEmail({ to: me(), subject, htmlBody: wrap(head(d) + body + `<p style="margin-top:18px"><a href="https://www.espn.com/nba/player/_/id/${d.pl.id}" style="color:#e8590c">לעמוד השחקן ב-ESPN ←</a></p>`) });
+function send(u, d, subject, body) {
+  MailApp.sendEmail({ to: u.email, name: FROM, subject, htmlBody: wrap(head(d) + body + `<p style="margin-top:18px"><a href="https://www.espn.com/nba/player/_/id/${d.pl.id}" style="color:#e8590c">לעמוד השחקן ב-ESPN ←</a></p>`
+    + `<p style="font-size:12px;margin-top:18px"><a href="${link('unsub', u.email, u.tok)}" style="color:#8a96a8">הפסק לקבל מיילים</a></p>`) });
 }
 function wrap(inner) {
   return `<div dir="rtl" style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#16202e;line-height:1.5">${inner}<p style="color:#8a96a8;font-size:12px;margin-top:24px">🏀 סוכן NBA · נתונים מ-ESPN</p></div>`;
@@ -545,6 +649,7 @@ function route() {
   const id = ++routeId;
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   window.scrollTo(0, 0);
+  if (parts[0] === 'admin') return adminScreen();
   if (parts[0] === 'team' && parts[1] && parts[2] === 'player' && parts[3]) return playerScreen(id, parts[1], parts[3]);
   if (parts[0] === 'team' && parts[1]) return teamScreen(id, parts[1]);
   return homeScreen(id);
@@ -692,67 +797,137 @@ function renderFollow(player, team, note) {
     if (on) l = l.filter(p => p.id !== player.id);
     else l.push(entry);
     save('nba.follow', l);
-    if (!mailUrl()) return renderFollow(player, team);
-    // Email alerts (R12): tell the Apps Script to start or stop emailing about this player
+    if (!mailUrl() || !load('nba.email', '')) return renderFollow(player, team);
+    // Email alerts (R12): tell the Apps Script to start or stop emailing this user about this player
     renderFollow(player, team, { cls: '', text: on ? '📧 מעדכן את ההתראות…' : '📧 שולח מייל פתיחה…' });
     try {
       await mailCall(on ? { action: 'unfollow', id: player.id } : { action: 'follow', id: player.id, teamId: team.id, name: player.name });
-      renderFollow(player, team, { cls: 'ok', text: on ? '📧 לא יישלחו יותר מיילים עליו' : '📧 נשלח מייל פתיחה' });
+      renderFollow(player, team, { cls: 'ok', text: on ? '📧 לא יישלחו יותר מיילים עליו' : '📧 נשלח אליך מייל פתיחה' });
     } catch (e) {
-      renderFollow(player, team, { cls: 'err', text: '📧 לא הצלחנו לעדכן את ההתראות במייל' });
+      if (e.message === 'unknown') { save('nba.email', ''); save('nba.mailOk', false); }
+      const text = e.message === 'not confirmed' ? '📧 אשר קודם את המייל שקיבלת, ואז לחץ שוב "עקוב"'
+        : e.message === 'unknown' ? '📧 צריך להירשם שוב למיילים: בדף הבית, בקופסה "התראות למייל"'
+        : '📧 לא הצלחנו לעדכן את ההתראות במייל (' + String(e.message).slice(0, 120) + ')';
+      renderFollow(player, team, { cls: 'err', text });
     }
   };
 }
 
-// ---------- Email alerts (R10–R12) ----------
-function mailKey() {
-  let k = load('nba.mailKey', null);
+// ---------- Email alerts for every user (R10–R13) ----------
+// The Web App address of the ONE Apps Script the student installs (PLAN step 20). Empty = not installed yet.
+const MAIL_URL = 'https://script.google.com/macros/s/AKfycbx9PMdaV7-6FFm12YZPALFyKFIFkFIDYTA07VNmb_Vcy0IOFO6WUAIo1jT8Tk5g0TQt8Q/exec';
+// The #admin screen can save a test address in this browser, which wins over MAIL_URL.
+const mailUrl = () => load('nba.mailUrl', '') || MAIL_URL;
+// A random secret id made in this browser; only this browser can change this email's players.
+function mailSid() {
+  let k = load('nba.sid', null);
   if (!k) {
-    k = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
-    save('nba.mailKey', k);
+    k = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    save('nba.sid', k);
   }
   return k;
 }
-const mailUrl = () => load('nba.mailUrl', '');
 async function mailCall(params, url) {
   url = url || mailUrl();
-  const r = await fetch(url + '?' + new URLSearchParams(Object.assign({ key: mailKey() }, params)));
+  const base = url === mailUrl() ? { email: load('nba.email', ''), uid: mailSid() } : {};
+  const r = await fetch(url + '?' + new URLSearchParams(Object.assign(base, params)));
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || 'error');
   return j;
 }
-const gasCode = () => document.getElementById('gasCode').textContent.trim().replace('__KEY__', mailKey());
+const gasCode = () => document.getElementById('gasCode').textContent.trim();
 
-function renderMail(msg) {
+// The "📧 התראות למייל" box on the home screen: sign up → check your email → connected
+async function renderMail(msg) {
   const box = document.getElementById('mail');
-  if (!box) return;
-  const url = mailUrl();
+  if (!box || !mailUrl()) { if (box) box.innerHTML = ''; return; }
+  const email = load('nba.email', '');
   const m = msg ? `<div class="mailmsg ${msg.cls}">${esc(msg.text)}</div>` : '';
-  if (url) {
+  const privacy = `<p class="muted">המייל שלך משמש רק להתראות, ותוכל להפסיק בכל רגע.</p>`;
+
+  if (!email) {
+    box.innerHTML = `<details class="card mail"${msg ? ' open' : ''}>
+      <summary>📧 התראות למייל</summary>
+      <p>קבל מייל כשאתה מתחיל לעקוב אחרי שחקן, אחרי כל משחק שלו, וכשהוא נפצע. רק מקלידים מייל ומאשרים.</p>
+      <div class="row"><input id="mEmail" type="email" dir="ltr" placeholder="name@gmail.com" autocomplete="email"><button class="primary" id="mGo">הירשם</button></div>
+      ${privacy}${m}
+    </details>`;
+    const go = () => signUp(document.getElementById('mEmail').value.trim());
+    document.getElementById('mGo').onclick = go;
+    document.getElementById('mEmail').onkeydown = e => { if (e.key === 'Enter') go(); };
+    return;
+  }
+
+  let confirmed = load('nba.mailOk', false);
+  if (!msg) {
+    // Ask the script every time: it may not know this email (for example after a new script was installed)
+    try { confirmed = (await mailCall({ action: 'status' })).confirmed; save('nba.mailOk', confirmed); }
+    catch (e) { if (e.message === 'unknown') return forgetEmail(); }
+    if (!document.getElementById('mail')) return;
+  }
+  if (confirmed) {
     box.innerHTML = `<details class="card mail"${msg ? ' open' : ''}>
       <summary>📧 התראות למייל <span class="tag good">מחובר</span></summary>
-      <p>כל "עקוב" שולח לך מייל פתיחה. בנוסף מגיע מייל אחרי כל משחק של שחקן במעקב, וכשמצב הבריאות שלו משתנה (בדיקה פעם בשעה).</p>
-      <div class="row"><button id="mSync">📨 שלח מייל פתיחה על כל השחקנים שלי</button><button id="mOff">נתק</button></div>${m}
+      <p>המיילים נשלחים אל <b dir="ltr">${esc(email)}</b>. כל "עקוב" שולח לך מייל פתיחה, ומגיע מייל אחרי כל משחק של שחקן במעקב וכשמצב הבריאות שלו משתנה (בדיקה פעם בשעה).</p>
+      <div class="row"><button id="mStop">הפסק לקבל מיילים</button></div>${privacy}${m}
     </details>`;
-    document.getElementById('mSync').onclick = () => syncAll(url);
-    document.getElementById('mOff').onclick = () => {
-      if (!confirm('לנתק את ההתראות? המיילים ימשיכו להגיע עד שתמחק את הפרויקט ב-script.google.com.')) return;
-      save('nba.mailUrl', ''); renderMail();
+    document.getElementById('mStop').onclick = async () => {
+      if (!confirm('להפסיק לקבל מיילים?')) return;
+      try { await mailCall({ action: 'stop' }); } catch (e) {}
+      save('nba.email', ''); save('nba.mailOk', false);
+      renderMail({ cls: 'ok', text: 'הוסרת. לא יגיעו אליך יותר מיילים.' });
     };
     return;
   }
-  box.innerHTML = `<details class="card mail"${msg ? ' open' : ''}>
-    <summary>📧 התראות למייל</summary>
-    <p>קבל מייל כשאתה מתחיל לעקוב אחרי שחקן, אחרי כל משחק שלו, וכשהוא נפצע. זה רץ בחינם ב-Google, גם כשהמחשב כבוי. התקנה חד-פעמית:</p>
+  box.innerHTML = `<details class="card mail" open>
+    <summary>📧 התראות למייל <span class="tag warn">מחכה לאישור</span></summary>
+    <p>📬 בדוק את המייל ואשר. שלחנו קישור אישור אל <b dir="ltr">${esc(email)}</b> (אם לא מוצא, חפש גם בספאם).</p>
+    <div class="row"><button class="primary" id="mCheck">אישרתי ✓</button><button id="mAgain">שלח שוב</button><button id="mChange">שנה מייל</button></div>${m}
+  </details>`;
+  document.getElementById('mCheck').onclick = () => renderMail();
+  document.getElementById('mAgain').onclick = () => signUp(email);
+  document.getElementById('mChange').onclick = () => { save('nba.email', ''); save('nba.mailOk', false); renderMail(); };
+}
+
+// The script doesn't know this email any more: show the sign-up form again
+function forgetEmail() {
+  save('nba.email', ''); save('nba.mailOk', false);
+  renderMail({ cls: 'err', text: 'צריך להירשם שוב למיילים (המערכת עודכנה). הקלד את המייל ולחץ "הירשם".' });
+}
+
+// Sign up with email only (R13). The players already followed in this browser go along with it.
+async function signUp(email) {
+  if (!/^[^\s@<>"]+@[^\s@<>"]+\.[a-zA-Z]{2,}$/.test(email)) return renderMail({ cls: 'err', text: 'כתובת המייל לא נראית תקינה' });
+  save('nba.email', email); save('nba.mailOk', false);
+  renderMail({ cls: '', text: 'שולח מייל אישור…' });
+  const players = load('nba.follow', []).map(p => ({ id: p.id, teamId: p.teamId, name: p.name }));
+  try {
+    const j = await mailCall({ action: 'subscribe', players: JSON.stringify(players) });
+    if (j.confirmed) { save('nba.mailOk', true); return renderMail({ cls: 'ok', text: 'אתה כבר רשום ✓' }); }
+    renderMail(j.limit ? { cls: 'err', text: 'כבר שלחנו היום מייל אישור לכתובת הזאת. חפש אותו בתיבה (וגם בספאם).' }
+                       : { cls: 'ok', text: 'נשלח מייל אישור ✓' });
+  } catch (e) {
+    save('nba.email', '');
+    renderMail({ cls: 'err', text: 'לא הצלחנו לשלוח. נסה שוב בעוד דקה.' });
+  }
+}
+
+// ---------- Hidden admin screen: install the Apps Script once (PLAN steps 18, 20) ----------
+function adminScreen(msg) {
+  const m = msg ? `<div class="mailmsg ${msg.cls}">${esc(msg.text)}</div>` : '';
+  $app.innerHTML = `<a class="btn back" href="#">→ דף הבית</a>
+  <section class="card mail"><h2>🔧 מסך מנהל: התקנת המיילים</h2>
+    <p>עושים את זה <b>פעם אחת</b>, מחשבון ה-Gmail של הסוכן. משתמשים רגילים לא צריכים את המסך הזה.</p>
     <ol>
       <li><button id="mCopy">📋 העתק קוד</button> <span id="mCopied" class="muted"></span></li>
       <li>פתח את <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> (נפתח פרויקט חדש), מחק את מה שכתוב שם, הדבק (Ctrl+V) ושמור (Ctrl+S).</li>
-      <li>בשורה העליונה בחר <code>setup</code> ולחץ <code>Run</code>. אשר הרשאות: <code>Review permissions</code> ← בחר את החשבון שלך ← <code>Advanced</code> ← <code>Go to … (unsafe)</code> ← <code>Allow</code>. זה הקוד שלך, לכן Google מזהיר. יגיע אליך מייל "ההתראות מוכנות".</li>
+      <li>בשורה העליונה בחר <code>setup</code> ולחץ <code>Run</code>. אשר הרשאות: <code>Review permissions</code> ← בחר את החשבון ← <code>Advanced</code> ← <code>Go to … (unsafe)</code> ← <code>Allow</code>. יגיע מייל "הסקריפט מוכן".</li>
       <li>למעלה מימין: <code>Deploy</code> ← <code>New deployment</code> ← ליד Select type לחץ ⚙ ← <code>Web app</code>. ב-Execute as בחר <code>Me</code>, וב-Who has access בחר <code>Anyone</code> ← <code>Deploy</code>. העתק את ה-<code>Web app URL</code>.</li>
-      <li>הדבק את הכתובת כאן ולחץ "חבר":
-        <div class="row"><input id="mUrl" placeholder="https://script.google.com/macros/s/…/exec"><button class="primary" id="mGo">חבר</button></div></li>
-    </ol>${m}
-  </details>`;
+      <li>תן את הכתובת ל-Claude, והוא יכתוב אותה בקוד (<code>MAIL_URL</code>). לבדיקה רק בדפדפן הזה, אפשר להדביק אותה כאן:
+        <div class="row"><input id="mUrl" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(load('nba.mailUrl', ''))}"><button class="primary" id="mTest">בדוק ושמור</button><button id="mClear">נקה</button></div></li>
+    </ol>
+    <p class="muted">כתובת בקוד: ${MAIL_URL ? '<span dir="ltr">' + esc(MAIL_URL) + '</span>' : 'עוד לא נכתבה'}</p>${m}
+  </section>`;
   document.getElementById('mCopy').onclick = async () => {
     const code = gasCode();
     try { await navigator.clipboard.writeText(code); document.getElementById('mCopied').textContent = '✓ הועתק'; }
@@ -762,32 +937,13 @@ function renderMail(msg) {
       try { document.execCommand('copy'); } catch (e2) {}
     }
   };
-  document.getElementById('mGo').onclick = async () => {
+  document.getElementById('mTest').onclick = async () => {
     const u = document.getElementById('mUrl').value.trim();
-    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) return renderMail({ cls: 'err', text: 'הכתובת צריכה להתחיל ב-https://script.google.com/ ולהסתיים ב-/exec' });
-    renderMail({ cls: '', text: 'בודק חיבור…' });
-    try {
-      await mailCall({ action: 'ping' }, u);
-      save('nba.mailUrl', u);
-      syncAll(u);
-    } catch (e) {
-      renderMail({ cls: 'err', text: 'החיבור נכשל. בדוק שבחרת Who has access: Anyone, ושהדבקת את הקוד שהעתקת מכאן.' });
-    }
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) return adminScreen({ cls: 'err', text: 'הכתובת צריכה להתחיל ב-https://script.google.com/ ולהסתיים ב-/exec' });
+    try { await mailCall({ action: 'ping' }, u); save('nba.mailUrl', u); adminScreen({ cls: 'ok', text: 'החיבור עובד ✓ (נשמר רק בדפדפן הזה)' }); }
+    catch (e) { adminScreen({ cls: 'err', text: 'החיבור נכשל. בדוק שבחרת Who has access: Anyone.' }); }
   };
-}
-
-// Send every followed player to the Apps Script; each one gets a welcome email (R12)
-async function syncAll(url) {
-  const list = load('nba.follow', []);
-  if (!list.length) return renderMail({ cls: 'ok', text: 'מחובר ✓. עכשיו לחץ "עקוב" על שחקן, ויגיע אליך מייל פתיחה.' });
-  let ok = 0;
-  for (const p of list) {
-    renderMail({ cls: '', text: `שולח מייל על ${p.name}… (${ok + 1}/${list.length})` });
-    try { await mailCall({ action: 'follow', id: p.id, teamId: p.teamId, name: p.name }, url); ok++; } catch (e) {}
-  }
-  renderMail(ok === list.length
-    ? { cls: 'ok', text: `מחובר ✓. נשלחו ${ok} מיילי פתיחה, על כל השחקנים שלך.` }
-    : { cls: 'err', text: `נשלחו ${ok} מתוך ${list.length}. נסה שוב בעוד דקה.` });
+  document.getElementById('mClear').onclick = () => { save('nba.mailUrl', ''); adminScreen(); };
 }
 
 function healthHtml(inj, ov) {
@@ -928,6 +1084,9 @@ function newsHtml(ov, news, playerId, lastSeen) {
     </a>`;
   }).join('')}</div>`;
 }
+
+// The old single-user email version saved its own key and address; they don't work with the new script.
+if (load('nba.mailKey', null)) { try { localStorage.removeItem('nba.mailKey'); localStorage.removeItem('nba.mailUrl'); } catch (e) {} }
 
 route();
 </script>
