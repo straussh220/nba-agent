@@ -1,6 +1,7 @@
 # Changelog
 <!-- Newest first. One line per change: date, what changed, which requirement. Claude adds a line after every change. -->
 <!-- Example: - 2026-11-24: Added the score screen (R3) -->
+- 2026-11-29: The student signed up from the public link and got the welcome email: R12, R13 pass. R10, R11 wait for a real game / injury change (R12, R13)
 - 2026-11-29: Published on GitHub Pages: https://straussh220.github.io/nba-agent/ (public repo straussh220/nba-agent); link in README (R13)
 - 2026-11-29: New "parquet" design (draft B): warm wood colors with plank lines, orange header bar, a stripe in the team's color on team and player cards, bigger numbers, health shown as a colored pill, gentle card animation; dark mode is "parquet in the evening" (cosmetic)
 - 2026-11-29: The student ran R1–R9: all pass (R1–R9)
