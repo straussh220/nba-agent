@@ -252,7 +252,7 @@ function setup() {
 function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
-    if (p.action === 'confirm' || p.action === 'unsub') return linkPage(p);
+    if (p.action === 'confirm' || p.action === 'unsub' || p.action === 'revoke') return linkPage(p);
     if (p.action === 'ping') return out({ ok: true });
     // The browser id is sent as "uid": Google blocks any request with a parameter named "sid".
     const email = cleanEmail(p.email);
@@ -260,7 +260,7 @@ function doGet(e) {
     if (!/^[a-f0-9]{16,64}$/.test(p.uid || '')) return out({ ok: false, error: 'bad id' });
     if (p.action === 'subscribe') return out(subscribe(email, p.uid, p.players));
     const u = getUser(email);
-    const mine = !!u && u.ok && u.sid === p.uid;                  // this browser signed up AND confirmed
+    const mine = !!u && u.ok && devices(u).some(d => d.id === p.uid);   // this browser is one of the user's devices
     if (!mine && !(u && u.pendSid === p.uid)) return out({ ok: false, error: 'unknown' });
     if (p.action === 'status') return out({ ok: true, confirmed: mine });
     if (!mine) return out({ ok: false, error: 'not confirmed' });
@@ -286,22 +286,49 @@ function cleanEmail(s) {
 function randomId() { return Utilities.getUuid().replace(/-/g, ''); }
 const today = () => Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
 
-// Sign up: save the user (not confirmed yet) and send ONE confirmation email per address per day (R13)
+// A user can be signed in on a few devices (computer, phone...). Each device: its browser id + a token for "זה לא אני".
+// (Older saved users had a single "sid"; this turns it into the list.)
+function devices(u) {
+  if (!u.devs) u.devs = u.sid ? [{ id: u.sid, tok: randomId() }] : [];
+  return u.devs;
+}
+const MAX_NOTICES = 3;   // "new device" emails per address per day, so nobody can flood someone's inbox
+
+// Sign up (R13).
+// - New email: save it (not confirmed yet) and send ONE confirmation email per address per day.
+// - Email already confirmed, new device: connect at once, and email the owner "התחברת ממכשיר חדש" with a "זה לא אני" button.
 function subscribe(email, sid, playersJson) {
   let players = [];
   try { players = JSON.parse(playersJson || '[]').filter(q => /^\d+$/.test(q.id) && /^\d+$/.test(q.teamId)).slice(0, 30)
     .map(q => ({ id: String(q.id), teamId: String(q.teamId), name: String(q.name || '') })); } catch (err) {}
-  let sendIt = false, u;
+  let sendIt = false, u, dev = null, known = false, limited = false;
   withLock(() => {
     u = getUser(email);
-    if (u && u.ok && u.sid === sid) return;                       // already signed up from this browser
+    if (u && u.ok) {
+      if (devices(u).some(d => d.id === sid)) { known = true; return; }   // already signed in on this browser
+      if (u.noticeDay !== today()) { u.noticeDay = today(); u.notices = 0; }
+      if (u.notices >= MAX_NOTICES) { limited = true; return; }
+      u.notices++;
+      dev = { id: sid, tok: randomId() };
+      u.devs = devices(u).concat(dev).slice(-5);                   // keep the last 5 devices
+      players.forEach(q => { if (!u.players.some(r => r.id === q.id)) u.players.push(q); });
+      setUser(u);
+      return;
+    }
     if (!u) u = { email, ok: false, players: [], tok: randomId() };
     u.pendSid = sid;
     if (players.length) u.pendPlayers = players;
     if (u.sent !== today()) { u.sent = today(); u.pendTok = randomId(); sendIt = true; }
     setUser(u);
   });
-  if (u.ok && u.sid === sid) return { ok: true, confirmed: true };
+  if (known) return { ok: true, confirmed: true };
+  if (limited) return { ok: true, confirmed: false, limit: true };
+  if (dev) {
+    MailApp.sendEmail({ to: email, name: FROM, subject: '🏀 סוכן NBA – התחברת ממכשיר חדש',
+      htmlBody: wrap(`<h2 style="margin:0 0 8px">התחברת ממכשיר חדש</h2><p>הכתובת שלך חוברה עכשיו לסוכן NBA ממכשיר או דפדפן נוסף. אם זה אתה, אין צורך לעשות כלום.</p>
+        <p><a href="${link('revoke', email, dev.tok)}" style="display:inline-block;background:#d6342b;color:#fff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:bold">זה לא אני – נתק את המכשיר החדש</a></p>`) });
+    return { ok: true, confirmed: true, newDevice: true };
+  }
   if (!sendIt) return { ok: true, confirmed: false, limit: true };
   MailApp.sendEmail({ to: email, name: FROM, subject: '🏀 סוכן NBA – אשר את ההרשמה',
     htmlBody: wrap(`<h2 style="margin:0 0 8px">כמעט סיימנו</h2><p>מישהו (כנראה אתה) ביקש לקבל לכתובת הזאת התראות על שחקני NBA.</p>
@@ -318,9 +345,15 @@ function linkPage(p) {
   const email = cleanEmail(p.e), u = email && getUser(email);
   let title = 'הקישור לא בתוקף', text = 'אולי כבר השתמשת בו. אפשר להירשם שוב מהאתר.';
   if (u && p.action === 'confirm' && p.t && p.t === u.pendTok) {
-    changeUser(email, x => { x.ok = true; x.sid = x.pendSid; x.pendTok = null;
+    changeUser(email, x => { x.ok = true; x.pendTok = null;
+      if (!devices(x).some(d => d.id === x.pendSid)) x.devs = devices(x).concat({ id: x.pendSid, tok: randomId() }).slice(-5);
       (x.pendPlayers || []).forEach(q => { if (!x.players.some(r => r.id === q.id)) x.players.push(q); }); x.pendPlayers = null; });
     title = 'ההרשמה אושרה ✓'; text = 'מעכשיו כל "עקוב" באתר ישלח לך מייל פתיחה, ותקבל מייל אחרי כל משחק של שחקן במעקב וכשמצב הבריאות שלו משתנה.';
+  } else if (u && u.ok && p.action === 'confirm') {
+    title = 'ההרשמה כבר אושרה ✓'; text = 'אין צורך לעשות כלום. חזור לאתר ולחץ "אישרתי ✓".';
+  } else if (u && p.action === 'revoke' && p.t && devices(u).some(d => d.tok === p.t)) {
+    changeUser(email, x => { x.devs = devices(x).filter(d => d.tok !== p.t); });
+    title = 'המכשיר נותק ✓'; text = 'המכשיר החדש כבר לא יכול לשנות את ההתראות שלך. המכשירים האחרים שלך ממשיכים לעבוד.';
   } else if (p.action === 'unsub' && (!u || p.t === u.tok)) {
     if (u) delUser(email);
     title = 'הוסרת ✓'; text = 'לא יגיעו אליך יותר מיילים מסוכן NBA.';
@@ -931,7 +964,10 @@ async function signUp(email) {
   const players = load('nba.follow', []).map(p => ({ id: p.id, teamId: p.teamId, name: p.name }));
   try {
     const j = await mailCall({ action: 'subscribe', players: JSON.stringify(players) });
-    if (j.confirmed) { save('nba.mailOk', true); return renderMail({ cls: 'ok', text: 'אתה כבר רשום ✓' }); }
+    if (j.confirmed) {
+      save('nba.mailOk', true);
+      return renderMail({ cls: 'ok', text: j.newDevice ? 'מחובר ✓ המייל הזה כבר אושר בעבר, אז לא צריך לאשר שוב. שלחנו לך הודעה שהתחברת ממכשיר חדש.' : 'אתה כבר רשום ✓' });
+    }
     renderMail(j.limit ? { cls: 'err', text: 'כבר שלחנו היום מייל אישור לכתובת הזאת. חפש אותו בתיבה (וגם בספאם).' }
                        : { cls: 'ok', text: 'נשלח מייל אישור ✓' });
   } catch (e) {
