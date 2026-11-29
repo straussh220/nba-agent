@@ -17,7 +17,7 @@ Every step names its requirement. Claude ticks a box when the step is built; you
 - [x] 14. "עקוב" / "הפסק לעקוב" tells the Apps Script (R12)
 - [x] 15. ~~You install the single-user Apps Script~~ cancelled: replaced by steps 16–22 below
 
-## Version for every user: sign up with email (approved 2026-11-29; steps 16–20 done)
+## Version for every user: sign up with email (approved 2026-11-29; steps 16–21 done)
 Goal: a user only types their email and confirms; no code, no setup. The student installs ONE Apps Script once, from a dedicated Gmail account, and publishes the site on GitHub Pages.
 
 - [x] 16. Apps Script for many users: per user (email, secret id from their browser, confirmed?, players); actions subscribe / follow / unfollow (email + secret id), email links confirm / unsubscribe (small Hebrew HTML page); hourly check fetches each player once and emails all their followers; one confirmation email per address per day; sender name "סוכן NBA". Keep the existing email builders in `gasCode` (R10–R13)
@@ -25,7 +25,7 @@ Goal: a user only types their email and confirms; no code, no setup. The student
 - [x] 18. Move install steps + "העתק קוד" to a hidden `#admin` screen (R13)
 - [x] 19. Test in the browser with fake Google objects: 2 users, confirm, both follow the same player (checked once, 2 emails), unconfirmed user gets nothing, unsubscribe, wrong secret id rejected (R10–R13)
 - [x] 20. Student: create a Gmail account for the agent, open `#admin`, install, give Claude the Web App URL; Claude writes it into `index.html` (R13)
-- [ ] 21. Publish on GitHub Pages (with the GitHub connector), put the link in README.md (R13)
+- [x] 21. Publish on GitHub Pages (with the GitHub connector), put the link in README.md (R13) → https://straussh220.github.io/nba-agent/
 - [ ] 22. Student: sign up from the link with a personal email, confirm, follow a player, run R10–R13, send to a friend (R10–R13)
 
 Limits to remember: a free Gmail sends about 100 emails a day from Apps Script, for all users together.
