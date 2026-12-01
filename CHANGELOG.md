@@ -1,6 +1,7 @@
 # Changelog
 <!-- Newest first. One line per change: date, what changed, which requirement. Claude adds a line after every change. -->
 <!-- Example: - 2026-11-24: Added the score screen (R3) -->
+- 2026-12-01: Problem found: no after-game emails for the games of 01/12 (Jokić, Dončić, SGA all played and were in ESPN's log). Cause: `setup` was never run in the current Apps Script project, so there was no hourly trigger (it had been created only in an older, deleted project). Fix: ran `setup`, then `checkAll` by hand; the 3 emails arrived. No code change (R11)
 - 2026-11-29: The student tested from the public link (sign-up, confirm, second device, welcome email, unsubscribe): R12, R13 pass. R10, R11 wait for a real game (R12, R13)
 - 2026-11-29: #admin link now opens the list of Apps Script projects instead of creating a new empty project each time (R13)
 - 2026-11-29: Signing up with an email that was already confirmed connects at once (no confirmation email); the owner gets a "התחברת ממכשיר חדש" email with "זה לא אני" to disconnect it (max 3 a day). Clicking an old confirm link now says "ההרשמה כבר אושרה ✓". R13 test updated. Needs the Apps Script code pasted and published again (R13)
