@@ -262,7 +262,8 @@ function doGet(e) {
     const u = getUser(email);
     const mine = !!u && u.ok && devices(u).some(d => d.id === p.uid);   // this browser is one of the user's devices
     if (!mine && !(u && u.pendSid === p.uid)) return out({ ok: false, error: 'unknown' });
-    if (p.action === 'status') return out({ ok: true, confirmed: mine });
+    // "status" also returns the user's players, so every device shows the same "השחקנים שלי" list
+    if (p.action === 'status') return out(mine ? { ok: true, confirmed: true, players: u.players } : { ok: true, confirmed: false });
     if (!mine) return out({ ok: false, error: 'not confirmed' });
     if (p.action === 'stop') { delUser(email); return out({ ok: true }); }
     if (p.action === 'follow') {
@@ -735,7 +736,8 @@ async function homeScreen(id) {
 async function renderMine(id) {
   const follow = load('nba.follow', []);
   const box = document.getElementById('mine');
-  if (!follow.length) return;
+  if (!box) return;
+  if (!follow.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<h2>⭐ השחקנים שלי</h2>${loading()}`;
   let inj = {};
   try { inj = await getInjuries(); } catch (e) {}
@@ -922,7 +924,11 @@ async function renderMail(msg) {
   let confirmed = load('nba.mailOk', false);
   if (!msg) {
     // Ask the script every time: it may not know this email (for example after a new script was installed)
-    try { confirmed = (await mailCall({ action: 'status' })).confirmed; save('nba.mailOk', confirmed); }
+    try {
+      const j = await mailCall({ action: 'status' });
+      confirmed = j.confirmed; save('nba.mailOk', confirmed);
+      if (confirmed && Array.isArray(j.players)) syncFollow(j.players);
+    }
     catch (e) { if (e.message === 'unknown') return forgetEmail(); }
     if (!document.getElementById('mail')) return;
   }
@@ -948,6 +954,23 @@ async function renderMail(msg) {
   document.getElementById('mCheck').onclick = () => renderMail();
   document.getElementById('mAgain').onclick = () => signUp(email);
   document.getElementById('mChange').onclick = () => { save('nba.email', ''); save('nba.mailOk', false); renderMail(); };
+}
+
+// Connected with an email: the script's list of players is the true list for every device (R13).
+// Keep the photo and team name this browser already has; otherwise use ESPN's usual photo and the built-in team list.
+function syncFollow(serverPlayers) {
+  const local = load('nba.follow', []);
+  const list = serverPlayers.map(sp => {
+    const mine = local.find(p => p.id === String(sp.id));
+    if (mine) return mine;
+    const team = TEAMS.find(t => t.id === String(sp.teamId)) || {};
+    return { id: String(sp.id), name: sp.name, teamId: String(sp.teamId), teamName: team.name || '',
+      headshot: `https://a.espncdn.com/i/headshots/nba/players/full/${sp.id}.png` };
+  });
+  const same = list.length === local.length && list.every((p, i) => p.id === local[i].id);
+  if (same) return;
+  save('nba.follow', list);
+  renderMine(routeId);   // show the updated "השחקנים שלי" right away
 }
 
 // The script doesn't know this email any more: show the sign-up form again
