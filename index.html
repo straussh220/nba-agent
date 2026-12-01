@@ -918,8 +918,18 @@ async function renderMail(msg) {
     box.innerHTML = `<details class="card mail"${msg ? ' open' : ''}>
       <summary>📧 התראות למייל <span class="tag good">מחובר</span></summary>
       <p>המיילים נשלחים אל <b dir="ltr">${esc(email)}</b>. כל "עקוב" שולח לך מייל פתיחה, ומגיע מייל אחרי כל משחק של שחקן במעקב וכשמצב הבריאות שלו משתנה (בדיקה פעם בשעה).</p>
-      <div class="row"><button id="mStop">הפסק לקבל מיילים</button></div>${privacy}${m}
+      <div class="row"><button class="primary" id="mOut">התנתק</button><button id="mStop">הפסק לקבל מיילים</button></div>
+      <p class="muted">"התנתק": האתר שוכח את המייל בדפדפן הזה, והמיילים ממשיכים להגיע. אפשר להיכנס עם מייל אחר ולעקוב אחרי שחקנים אחרים.<br>
+      "הפסק לקבל מיילים": מוחק את ההרשמה ואת כל השחקנים, מכל המכשירים.</p>${privacy}${m}
     </details>`;
+    // Sign out on this browser only (R13): nothing is sent to the script, so emails keep coming.
+    // The players list belongs to that email (the script keeps it), so it is cleared here too.
+    document.getElementById('mOut').onclick = () => {
+      save('nba.email', ''); save('nba.mailOk', false); save('nba.follow', []);
+      if (location.hash) location.hash = '';
+      renderMine(routeId);
+      renderMail({ cls: 'ok', text: `התנתקת. המיילים ל-${email} ממשיכים להגיע. אפשר להיכנס עם מייל אחר.` });
+    };
     document.getElementById('mStop').onclick = async () => {
       if (!confirm('להפסיק לקבל מיילים?')) return;
       try { await mailCall({ action: 'stop' }); } catch (e) {}
@@ -971,6 +981,8 @@ async function signUp(email) {
     const j = await mailCall({ action: 'subscribe', players: JSON.stringify(players) });
     if (j.confirmed) {
       save('nba.mailOk', true);
+      // Already confirmed: load this email's own players list right away
+      try { const s = await mailCall({ action: 'status' }); if (Array.isArray(s.players)) syncFollow(s.players); } catch (e) {}
       return renderMail({ cls: 'ok', text: j.newDevice ? 'מחובר ✓ המייל הזה כבר אושר בעבר, אז לא צריך לאשר שוב. שלחנו לך הודעה שהתחברת ממכשיר חדש.' : 'אתה כבר רשום ✓' });
     }
     renderMail(j.limit ? { cls: 'err', text: 'כבר שלחנו היום מייל אישור לכתובת הזאת. חפש אותו בתיבה (וגם בספאם).' }

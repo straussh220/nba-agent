@@ -26,6 +26,7 @@ Photos and logos come from ESPN's image server (`a.espncdn.com`).
 A web page can't send email by itself, so ONE **Google Apps Script** does it for all users. It runs free on Google's servers and sends from the agent's Gmail as "סוכן NBA".
 - Its code sits inside `index.html` (hidden block `gasCode`). The student installs it once from the hidden `#admin` screen; its address goes into `MAIL_URL` in `index.html`. Until then the email box is hidden.
 - **Sign up**: the user types an email → the script sends "אשר את ההרשמה" (at most one per address per day) → the "אשר" link opens a page "ההרשמה אושרה ✓". Players already followed in that browser come along.
+- **"התנתק" vs "הפסק לקבל מיילים":** "התנתק" only clears `nba.email`, `nba.mailOk` and `nba.follow` in this browser (nothing is sent; emails keep coming), so the same browser can switch between emails, each with its own players. "הפסק לקבל מיילים" deletes the user in the script.
 - **Same list on every device:** when connected, the home screen asks the script for the email's players and shows that list in "השחקנים שלי" (the script's list is the true one; the browser's `nba.follow` is just a copy).
 - **Another device** (an email that was already confirmed): connects at once, no confirmation. The owner gets "התחברת ממכשיר חדש" with a "זה לא אני" button that disconnects that device. At most 3 such emails per address per day. Up to 5 devices per email.
 - **"עקוב" / "הפסק לעקוב"** → the page sends email + secret id → works only after confirming → welcome email to that user only.

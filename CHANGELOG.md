@@ -1,6 +1,7 @@
 # Changelog
 <!-- Newest first. One line per change: date, what changed, which requirement. Claude adds a line after every change. -->
 <!-- Example: - 2026-11-24: Added the score screen (R3) -->
+- 2026-12-01: New "התנתק" button in the email box: signs out on this browser only (emails keep coming) and clears "השחקנים שלי", so one browser can use several emails, each following its own players; signing in with an already-confirmed email loads its list at once. R13 test extended, back to not tested (R13)
 - 2026-12-01: The student retested R13: both Chrome profiles show the same "השחקנים שלי" list → R13 pass. Problem on the way: the code was pasted in Apps Script's read-only "Project history" view, so it was never saved and Versions 3–4 were published with the old code; pasting in the real editor (`< >`), saving and publishing Version 5 fixed it (R13)
 - 2026-12-01: New dark design (option B, chosen from 3 mockups) replaces "parquet": black page, team and player cards tinted with the team's color plus a thin stripe on the right, outlined health pill, efficiency tile in the team's color (cosmetic)
 - 2026-12-01: Bug the student found: each Chrome profile showed a different "השחקנים שלי" for the same email. Now the script's "status" returns the email's players and the site shows that list on every device (unfollow on one removes it everywhere). R13 test extended, marked fail until retested. Needs the Apps Script code pasted and published as a new version (R13)
