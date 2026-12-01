@@ -1,6 +1,7 @@
 # Changelog
 <!-- Newest first. One line per change: date, what changed, which requirement. Claude adds a line after every change. -->
 <!-- Example: - 2026-11-24: Added the score screen (R3) -->
+- 2026-12-01: New dark design (option B, chosen from 3 mockups) replaces "parquet": black page, team and player cards tinted with the team's color plus a thin stripe on the right, outlined health pill, efficiency tile in the team's color (cosmetic)
 - 2026-12-01: Bug the student found: each Chrome profile showed a different "השחקנים שלי" for the same email. Now the script's "status" returns the email's players and the site shows that list on every device (unfollow on one removes it everywhere). R13 test extended, marked fail until retested. Needs the Apps Script code pasted and published as a new version (R13)
 - 2026-12-01: Problem found: no after-game emails for the games of 01/12 (Jokić, Dončić, SGA all played and were in ESPN's log). Cause: `setup` was never run in the current Apps Script project, so there was no hourly trigger (it had been created only in an older, deleted project). Fix: ran `setup`, then `checkAll` by hand; the 3 emails arrived. No code change (R11)
 - 2026-11-29: The student tested from the public link (sign-up, confirm, second device, welcome email, unsubscribe): R12, R13 pass. R10, R11 wait for a real game (R12, R13)

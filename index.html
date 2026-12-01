@@ -5,67 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>סוכן NBA</title>
 <style>
-  /* "Parquet" design: warm light wood, like a basketball court floor */
+  /* Dark design (option B): black, and every card is tinted with its team's color (--team) plus a thin stripe */
   :root {
-    --bg: #f4e3c8;
-    --plank: rgba(150, 90, 40, .07);
-    --card: #fffaf2;
-    --card2: #f6ead6;
-    --text: #3a230f;
-    --muted: #8a6643;
-    --line: #e2c79f;
-    --accent: #c8692a;
-    --accent-dark: #a5501b;
-    --accent-ink: #fff7ee;
-    --good: #1b6b38;
-    --good-bg: #dff2e4;
-    --warn: #8a5a06;
-    --warn-bg: #fbedc9;
-    --bad: #b3261e;
-    --bad-bg: #fbe1dd;
-    --shadow: 0 2px 8px rgba(110, 60, 20, .10);
-  }
-  /* Dark mode: "parquet in the evening" */
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #23170e;
-      --plank: rgba(255, 200, 140, .035);
-      --card: #2f2016;
-      --card2: #3a2919;
-      --text: #f6e9d8;
-      --muted: #c4a585;
-      --line: #4d3622;
-      --accent: #e07a35;
-      --accent-dark: #c8692a;
-      --accent-ink: #2a1203;
-      --good: #6fd894;
-      --good-bg: #173322;
-      --warn: #f1c25b;
-      --warn-bg: #3b2d10;
-      --bad: #ff8a7d;
-      --bad-bg: #42191a;
-      --shadow: 0 2px 10px rgba(0, 0, 0, .35);
-    }
+    color-scheme: dark;
+    --bg: #050608;
+    --card: #111318;
+    --card2: #16181e;
+    --text: #f2f2f2;
+    --muted: #8b8f98;
+    --line: #1d1f24;
+    --accent: #ff7a2f;
+    --accent-dark: #e2621a;
+    --accent-ink: #1a0b02;
+    --good: #4fd08a;
+    --good-bg: #123123;
+    --warn: #f1bf55;
+    --warn-bg: #3a2e12;
+    --bad: #ff6b61;
+    --bad-bg: #3d1a18;
+    --shadow: 0 4px 16px rgba(0, 0, 0, .35);
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; color: var(--text); background-color: var(--bg);
-    /* wood planks drawn with CSS: thin lines every 46px */
-    background-image: repeating-linear-gradient(90deg, transparent 0 45px, var(--plank) 45px 46px);
+    margin: 0; color: var(--text); background: var(--bg);
     font-family: "Segoe UI", "Arial Hebrew", Arial, system-ui, sans-serif;
     line-height: 1.5;
   }
   a { color: inherit; }
   .wrap { max-width: 1040px; margin: 0 auto; padding: 16px 16px 48px; }
   header.top {
-    display: flex; align-items: center; gap: 12px; margin-bottom: 18px;
-    background: var(--accent); color: var(--accent-ink); border-radius: 16px; padding: 12px 16px;
-    box-shadow: var(--shadow);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 18px; padding: 10px 2px 14px; border-bottom: 1px solid var(--line);
   }
   .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-  .brand .ball { font-size: 34px; display: inline-block; animation: spin 12s linear infinite; }
-  .brand h1 { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: .3px; }
-  .brand small { display: block; color: inherit; opacity: .85; font-size: .88rem; font-weight: 400; }
+  .brand .ball { font-size: 30px; display: inline-block; animation: spin 12s linear infinite; }
+  .brand h1 { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: .3px; }
+  .tagline { color: var(--muted); font-size: .9rem; }
+  /* Team tint helpers: a soft background, a border, a lighter readable text color, and the stripe.
+     The stripe is mixed with a little white so black teams (Nets, Spurs) still show on the black page. */
+  [style*="--team"] {
+    --team-bg: color-mix(in srgb, var(--team) 14%, #0b0c10);
+    --team-line: color-mix(in srgb, var(--team) 28%, #1d1f24);
+    --team-ink: color-mix(in srgb, var(--team) 55%, #ffffff);
+    --team-stripe: color-mix(in srgb, var(--team) 82%, #ffffff);
+  }
   h2 { font-size: 1.2rem; font-weight: 800; margin: 26px 0 12px; }
   .muted { color: var(--muted); }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
@@ -88,21 +71,22 @@
 
   /* Grids */
   .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
-  /* --team is the team's color (from TEAMS); cards get a stripe in it on the right side */
+  /* --team is the team's color (from TEAMS): team and player cards are tinted with it, with a thin stripe on the right */
+  .team, .pl, .teamhead, .phead {
+    background: var(--team-bg, var(--card)); border-color: var(--team-line, var(--line));
+    border-inline-start: 4px solid var(--team-stripe, var(--accent));
+  }
   .team {
     display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
-    padding: 14px 8px; text-decoration: none; transition: transform .12s, box-shadow .12s;
-    border-inline-start: 5px solid var(--team, var(--accent));
+    padding: 14px 8px; text-decoration: none; transition: transform .12s, border-color .12s;
   }
-  .team:hover { transform: translateY(-3px); box-shadow: 0 6px 14px rgba(110, 60, 20, .18); }
+  .team:hover, .pl:hover { transform: translateY(-3px); border-color: var(--team-ink, var(--accent)); border-inline-start-color: var(--team-stripe, var(--accent)); }
   .logo { width: 56px; height: 56px; object-fit: contain; background: #fff; border-radius: 50%; padding: 6px; }
   .team b { font-size: .92rem; line-height: 1.25; }
 
   .players { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-  .pl { display: flex; align-items: center; gap: 12px; text-decoration: none; padding: 10px 12px; transition: transform .12s;
-    border-inline-start: 5px solid var(--team, var(--accent)); }
-  .pl:hover { transform: translateY(-2px); border-color: var(--accent); border-inline-start-color: var(--team, var(--accent)); }
-  .pl .face { border: 2px solid var(--team, var(--line)); }
+  .pl { display: flex; align-items: center; gap: 12px; text-decoration: none; padding: 10px 12px; transition: transform .12s, border-color .12s; }
+  .pl .face { border: 2px solid var(--team-stripe, var(--line)); }
   .pl .info { min-width: 0; flex: 1; }
   .pl .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pl .sub { color: var(--muted); font-size: .85rem; }
@@ -110,7 +94,7 @@
     width: 54px; height: 54px; border-radius: 50%; flex: none; object-fit: cover; object-position: top;
     background: var(--card2); display: grid; place-items: center; font-weight: 700; color: var(--muted);
   }
-  .face.big { width: 110px; height: 110px; font-size: 1.6rem; border: 4px solid var(--team, var(--accent)); }
+  .face.big { width: 110px; height: 110px; font-size: 1.6rem; border: 3px solid var(--team-stripe, var(--accent)); }
 
   /* Tags */
   .tag { display: inline-block; font-size: .78rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
@@ -120,13 +104,12 @@
   .tag.new { color: var(--accent-ink); background: var(--accent); }
 
   /* Team header */
-  .teamhead { display: flex; align-items: center; gap: 14px; border-inline-start: 6px solid var(--team, var(--accent)); }
+  .teamhead { display: flex; align-items: center; gap: 14px; }
   .teamhead h2 { margin: 0; }
 
   /* Player page */
-  .phead { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; border-inline-start: 6px solid var(--team, var(--accent)); }
+  .phead { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
   .phead .who { flex: 1; min-width: 180px; }
-  .teamhead, .phead { background: linear-gradient(to left, color-mix(in srgb, var(--team, var(--accent)) 14%, var(--card)), var(--card) 70%); }
   .phead h2 { margin: 0 0 4px; font-size: 1.8rem; font-weight: 800; }
   .phead .sub { color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .phead .logo { width: 30px; height: 30px; padding: 3px; }
@@ -135,8 +118,7 @@
   .card h3 { margin: 0 0 12px; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
 
   .health { display: flex; flex-direction: column; gap: 10px; }
-  .hstatus { display: flex; align-items: center; gap: 12px; font-size: 1.35rem; font-weight: 800; padding: 8px 14px; border-radius: 999px; align-self: flex-start; }
-  .hstatus.good { background: var(--good-bg); } .hstatus.warn { background: var(--warn-bg); } .hstatus.bad { background: var(--bad-bg); }
+  .hstatus { display: flex; align-items: center; gap: 12px; font-size: 1.35rem; font-weight: 800; padding: 6px 14px; border-radius: 999px; align-self: flex-start; border: 1.5px solid currentColor; background: transparent; }
   .hstatus .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; }
   .hstatus.good { color: var(--good); } .hstatus.good .dot { background: var(--good); }
   .hstatus.warn { color: var(--warn); } .hstatus.warn .dot { background: var(--warn); }
@@ -153,9 +135,8 @@
   .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
   .stat { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 6px; text-align: center; }
   .stat .v { font-size: 1.7rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.2; }
-  .stat.hl { border-color: var(--accent-dark); }
+  .stat.hl { background: var(--card2); color: var(--team-ink, var(--accent)); border-color: var(--team-ink, var(--accent)); }
   .stat .k { color: var(--muted); font-size: .8rem; }
-  .stat.hl { background: var(--accent); color: var(--accent-ink); }
   .stat.hl .k { color: inherit; opacity: .85; }
 
   .tbl { overflow-x: auto; }
@@ -209,8 +190,9 @@
   <header class="top">
     <a class="brand" href="#">
       <span class="ball">🏀</span>
-      <h1>סוכן NBA <small>מעקב אחרי השחקנים שלך</small></h1>
+      <h1>סוכן NBA</h1>
     </a>
+    <span class="tagline">מעקב אחרי השחקנים שלך</span>
   </header>
   <main id="app"></main>
 </div>
@@ -816,7 +798,7 @@ async function playerScreen(id, teamId, playerId) {
       </div>
       <div id="followBox"></div>
     </div>
-    <div class="grid2">
+    <div class="grid2" style="--team:${esc(team.color)}">
       <section class="card" id="health"><h3>🩺 מצב בריאות</h3>${loading()}</section>
       <section class="card" id="upcoming"><h3>📅 משחקים קרובים</h3>${loading()}</section>
       <section class="card wide" id="avg"><h3>📊 ממוצעים העונה</h3>${loading()}</section>
