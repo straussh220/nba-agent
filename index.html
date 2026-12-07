@@ -206,7 +206,8 @@
 // סקריפט נפרד מסקריפט המיילים. המפתח נשמר רק ב-Project Settings ← Script Properties בשם GEMINI_KEY.
 // פרסום: Deploy ← New deployment ← Web app ← Execute as: Me ← Who has access: Anyone.
 // המודלים לפי הסדר: אם אחד עמוס (503) או לא קיים, מנסים את הבא
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'];
+// (המודלים הישנים 2.x נסגרו למשתמשים חדשים; את הרשימה העדכנית רואים בכתובת הסקריפט עם ?action=models)
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
 const MAX_PER_DAY = 300;                    // שמירה על המכסה החינמית
 
 function doGet(e) {
