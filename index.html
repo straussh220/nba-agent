@@ -115,6 +115,7 @@
   .phead .logo { width: 30px; height: 30px; padding: 3px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
   .grid2 > .wide { grid-column: 1 / -1; }
+  .stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .card h3 { margin: 0 0 12px; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
 
   .health { display: flex; flex-direction: column; gap: 10px; }
@@ -873,7 +874,10 @@ async function playerScreen(id, teamId, playerId) {
     </div>
     <div class="grid2" style="--team:${esc(team.color)}">
       <section class="card" id="health"><h3>🩺 מצב בריאות</h3>${loading()}</section>
-      <section class="card" id="upcoming"><h3>📅 משחקים קרובים</h3>${loading()}</section>
+      <div class="stack">
+        <section class="card aibox" id="ai" hidden><h3>🤖 סיכום AI</h3><div class="aibody"></div></section>
+        <section class="card" id="upcoming"><h3>📅 משחקים קרובים</h3>${loading()}</section>
+      </div>
       <section class="card wide" id="avg"><h3>📊 ממוצעים העונה</h3>${loading()}</section>
       <section class="card wide" id="last3"><h3>🔥 3 המשחקים האחרונים</h3>${loading()}</section>
       <section class="card wide" id="news"><h3>📰 כתבות על השחקן</h3>${loading()}</section>
@@ -980,13 +984,12 @@ function checkAi(ai, text) {
 async function aiBox(inj, ov, id) {
   const url = aiUrl();
   const text = inj ? [inj.short, inj.long].filter(Boolean).join(' ') : (ov && ov.rotowire && ov.rotowire.headline) || '';
-  const card = document.querySelector('#health .health');
+  const card = document.getElementById('ai');
   if (!url || !text.trim() || !card) return;
   const espn = inj ? healthOf(inj).tag : 'כשיר';
-  const box = document.createElement('div');
-  box.className = 'note aibox';
-  box.innerHTML = `<div class="k">🤖 סיכום AI</div><div class="muted aisum">ה-AI קורא את העדכון…</div>`;
-  card.appendChild(box);
+  const box = card.querySelector('.aibody');
+  box.innerHTML = `<div class="muted aisum">ה-AI קורא את העדכון…</div>`;
+  card.hidden = false;
   let ai = null;
   try {
     const r = await fetch(url + '?' + new URLSearchParams({ text: text.slice(0, 1500), espn }));
@@ -994,11 +997,11 @@ async function aiBox(inj, ov, id) {
   } catch (e) { ai = null; }
   if (id !== routeId) return;
   if (!checkAi(ai, text)) {
-    box.innerHTML = `<div class="k">🤖 סיכום AI</div><div class="muted aisum">הסיכום לא זמין כרגע.</div>`;
+    box.innerHTML = `<div class="muted aisum">הסיכום לא זמין כרגע.</div>`;
     return;
   }
   const differs = ai.status !== 'לא ידוע' && ['כשיר', 'בספק', 'פצוע'].includes(espn) && ai.status !== espn;
-  box.innerHTML = `<div class="k">🤖 סיכום AI · נכתב עכשיו מתוך העדכון של ESPN</div>
+  box.innerHTML = `<div class="k">נכתב עכשיו מתוך העדכון של ESPN</div>
     <div class="aisum">${esc(ai.summaryHe)}</div>
     <div class="muted" style="margin-top:4px">מצב לפי הטקסט: <b>${esc(ai.status)}</b></div>
     ${differs ? `<div class="aiwarn">⚠ ה-AI קרא בטקסט: ${esc(ai.status)}, אבל התג של ESPN הוא "${esc(espn)}"</div>` : ''}`;

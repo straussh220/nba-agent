@@ -37,7 +37,7 @@ A web page can't send email by itself, so ONE **Google Apps Script** does it for
 
 ## AI summary on the player screen (R14)
 This is the step where an AI model works in every run.
-- The player screen sends ESPN's English text (injury note, or the latest player note) and ESPN's tag to a **second, separate Apps Script** (code in hidden block `aiCode`, address in `AI_URL`). The email script is not touched.
+- The player screen (own card above "משחקים קרובים") sends ESPN's English text (injury note, or the latest player note) and ESPN's tag to a **second, separate Apps Script** (code in hidden block `aiCode`, address in `AI_URL`). The email script is not touched.
 - That script asks **Google Gemini** (free tier; a short list `GEMINI_MODELS`, the next one is tried when one is busy) for JSON `{status, summaryHe}`. The key is only in its Script Properties (`GEMINI_KEY`). Same text → saved answer for 6 hours; at most 300 Gemini calls a day.
 - **Check in plain code** (`checkAi`): the status is כשיר / בספק / פצוע / לא ידוע; the summary is Hebrew, up to 300 characters; every number in it appears in ESPN's text. Fails → "הסיכום לא זמין כרגע". The AI never replaces ESPN's data; if its status differs from ESPN's tag, a ⚠ line shows both.
 - Until `AI_URL` is filled, the box is hidden.
