@@ -205,7 +205,8 @@
 // ===== סוכן NBA – סיכום AI (Gemini) =====
 // סקריפט נפרד מסקריפט המיילים. המפתח נשמר רק ב-Project Settings ← Script Properties בשם GEMINI_KEY.
 // פרסום: Deploy ← New deployment ← Web app ← Execute as: Me ← Who has access: Anyone.
-const GEMINI_MODEL = 'gemini-flash-latest'; // שם המודל במקום אחד, כדי שיהיה קל להחליף
+// המודלים לפי הסדר: אם אחד עמוס (503) או לא קיים, מנסים את הבא
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.0-flash'];
 const MAX_PER_DAY = 300;                    // שמירה על המכסה החינמית
 
 function doGet(e) {
@@ -213,6 +214,11 @@ function doGet(e) {
   let out;
   try {
     if (p.action === 'ping') out = { ok: true, key: !!PropertiesService.getScriptProperties().getProperty('GEMINI_KEY') };
+    else if (p.action === 'models') { // רשימת המודלים שהמפתח רואה (לבדיקה בלבד)
+      const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', { muteHttpExceptions: true, headers: { 'x-goog-api-key': PropertiesService.getScriptProperties().getProperty('GEMINI_KEY') } });
+      const j = JSON.parse(r.getContentText());
+      out = { ok: r.getResponseCode() === 200, models: (j.models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0; }).map(function (m) { return m.name.replace('models/', ''); }) };
+    }
     else out = summarize(String(p.text || '').slice(0, 1500), String(p.espn || ''));
   } catch (err) { out = { ok: false, error: String(err.message || err).slice(0, 200) }; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -239,17 +245,25 @@ function summarize(text, espn) {
     'Return JSON only: {"status": one of "כשיר","בספק","פצוע","לא ידוע", "summaryHe": string}.\n' +
     '- summaryHe: 1-2 short sentences in Hebrew that summarize the note. Use ONLY facts written in the note; do not add numbers that are not in it, and write each number exactly as in the note. Keep player and team names in English.\n' +
     '- status: what the NOTE itself says about playing: ruled out / will not play / out = "פצוע"; questionable / doubtful / day-to-day / game-time decision = "בספק"; played or available = "כשיר"; otherwise "לא ידוע".';
-  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-goog-api-key': key },
-    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } })
-  });
-  if (res.getResponseCode() !== 200) return { ok: false, error: 'gemini ' + res.getResponseCode() };
+  let res = null, model = '', errors = [];
+  for (let i = 0; i < GEMINI_MODELS.length; i++) {
+    model = GEMINI_MODELS[i];
+    res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-goog-api-key': key },
+      payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } })
+    });
+    if (res.getResponseCode() === 200) break;
+    let msg = ''; try { msg = JSON.parse(res.getContentText()).error.message; } catch (err) {}
+    errors.push(model + ' ' + res.getResponseCode() + (msg ? ': ' + String(msg).slice(0, 120) : ''));
+    res = null;
+  }
+  if (!res) return { ok: false, error: errors.join(' | ') };
   const data = JSON.parse(res.getContentText());
   const raw = data.candidates && data.candidates[0] && data.candidates[0].content.parts.map(function (x) { return x.text || ''; }).join('');
   let ai;
   try { ai = JSON.parse(raw); } catch (err) { return { ok: false, error: 'bad json' }; }
-  const out = { ok: true, status: String(ai.status || ''), summaryHe: String(ai.summaryHe || ''), model: GEMINI_MODEL };
+  const out = { ok: true, status: String(ai.status || ''), summaryHe: String(ai.summaryHe || ''), model: model };
   cache.put(ck, JSON.stringify(out), 6 * 3600);
   return out;
 }
@@ -943,7 +957,7 @@ const gasCode = () => document.getElementById('gasCode').textContent.trim();
 
 // ---------- AI summary on the player screen (R14) ----------
 // The Web App address of the SECOND Apps Script (the AI one, PLAN step 28). Empty = the box is hidden.
-const AI_URL = '';
+const AI_URL = 'https://script.google.com/macros/s/AKfycbzUWIWm9mIWZDqTHuPKp5ls7-fDe0V6vacsmwNF0z0nbhGObTHAHSgS5KB1vR1tcoZZ/exec';
 const aiUrl = () => load('nba.aiUrl', '') || AI_URL;
 const aiCode = () => document.getElementById('aiCode').textContent.trim();
 const AI_STATUSES = ['כשיר', 'בספק', 'פצוע', 'לא ידוע'];

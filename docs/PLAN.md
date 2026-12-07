@@ -36,7 +36,7 @@ Why: the TA said every run must include a step where an AI model works; code wri
 - [x] 25. Check in plain code before showing anything: valid JSON, status from the closed list, summary up to 300 characters, every number in the summary appears in the ESPN text. Fails → "הסיכום לא זמין" (R14)
 - [x] 26. Player screen: "🤖 סיכום AI" box in the health card, "ה-AI קורא את העדכון..." while waiting, and "⚠ ה-AI קרא בטקסט: ..." when its status differs from ESPN's tag (R14)
 - [x] 27. Test in the browser with a fake Gemini: good answer, garbage answer, a made-up number, no answer, status different from ESPN (R14)
-- [ ] 28. Student: create a free Gemini key (Google AI Studio), make the new Apps Script, paste the code, put the key in Script Properties, deploy, give Claude the address (about 15 min) (R14)
+- [x] 28. Student: create a free Gemini key (Google AI Studio), make the new Apps Script, paste the code, put the key in Script Properties, deploy, give Claude the address (about 15 min) (R14)
 - [ ] 29. Claude writes the address into index.html and publishes; student runs R14 on a fit, an injured and a questionable player and takes the 3 runs' screenshots again (R14)
 
 Limits to remember: a free Gmail sends about 100 emails a day from Apps Script, for all users together.
