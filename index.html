@@ -989,7 +989,8 @@ async function aiBox(inj, ov, id) {
   const text = inj ? [inj.short, inj.long].filter(Boolean).join(' ') : (ov && ov.rotowire && ov.rotowire.headline) || '';
   const card = document.getElementById('ai');
   if (!url || !text.trim() || !card) return;
-  const espn = inj ? healthOf(inj).tag : 'כשיר';
+  // ESPN's own tag, in English (Out / Day-To-Day / not on the injury list) – also the AI script's cache key
+  const espn = inj ? String(inj.status || 'injury list') : 'not on the injury list';
   const box = card.querySelector('.aibody');
   box.innerHTML = `<div class="muted aisum">ה-AI קורא את העדכון…</div>`;
   card.hidden = false;
