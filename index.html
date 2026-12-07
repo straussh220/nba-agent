@@ -132,7 +132,6 @@
   .note { background: var(--card2); border-radius: 10px; padding: 10px 12px; font-size: .92rem; }
   .aibox { border: 1px solid rgba(140, 120, 255, .55); background: rgba(140, 120, 255, .08); }
   .aibox .aisum { font-size: 1rem; line-height: 1.55; margin-top: 4px; }
-  .aibox .aiwarn { color: var(--warn); font-weight: 700; margin-top: 6px; }
   .note .k { color: var(--muted); font-size: .8rem; margin-bottom: 2px; }
   .en { direction: ltr; text-align: left; unicode-bidi: plaintext; }
 
@@ -244,9 +243,10 @@ function summarize(text, espn) {
   const prompt = 'You read a short NBA player news note from ESPN (in English).\n' +
     'ESPN status tag: ' + (espn || 'none') + '\n' +
     'Note: """' + text + '"""\n\n' +
-    'Return JSON only: {"status": one of "כשיר","בספק","פצוע","לא ידוע", "summaryHe": string}.\n' +
+    'Return JSON only: {"status": one of "כשיר","בספק","פצוע","לא ידוע", "statusHe": string, "summaryHe": string}.\n' +
     '- summaryHe: 1-2 short sentences in Hebrew that summarize the note. Use ONLY facts written in the note; do not add numbers that are not in it, and write each number exactly as in the note. Keep player and team names in English.\n' +
-    '- status: what the NOTE itself says about playing: ruled out / will not play / out = "פצוע"; questionable / doubtful / day-to-day / game-time decision = "בספק"; played or available = "כשיר"; otherwise "לא ידוע".';
+    '- status: the player\'s situation for his NEXT game, using the note and the ESPN tag: available / played normally = "כשיר"; minor issue (tightness, soreness, day-to-day, questionable, missed one game) = "בספק"; serious or long injury (surgery, tear, fracture, out for weeks) = "פצוע"; otherwise "לא ידוע".\n' +
+    '- statusHe: the same status as a short, natural Hebrew phrase of 2-6 words for a fan, with no numbers. Examples: "כשיר", "כשיר למשחק הבא", "פציעה קלה, בספק למשחק הבא", "פצוע, לא ישחק בקרוב", "פציעה קשה, בחוץ לתקופה ארוכה".';
   let res = null, model = '', errors = [];
   for (let i = 0; i < GEMINI_MODELS.length; i++) {
     model = GEMINI_MODELS[i];
@@ -265,7 +265,7 @@ function summarize(text, espn) {
   const raw = data.candidates && data.candidates[0] && data.candidates[0].content.parts.map(function (x) { return x.text || ''; }).join('');
   let ai;
   try { ai = JSON.parse(raw); } catch (err) { return { ok: false, error: 'bad json' }; }
-  const out = { ok: true, status: String(ai.status || ''), summaryHe: String(ai.summaryHe || ''), model: model };
+  const out = { ok: true, status: String(ai.status || ''), statusHe: String(ai.statusHe || ''), summaryHe: String(ai.summaryHe || ''), model: model };
   cache.put(ck, JSON.stringify(out), 6 * 3600);
   return out;
 }
@@ -973,6 +973,9 @@ function checkAi(ai, text) {
   if (!AI_STATUSES.includes(ai.status)) return false;
   const s = String(ai.summaryHe || '').trim();
   if (!s || s.length > 300 || !/[֐-׿]/.test(s)) return false;
+  // the short "medical status" phrase: Hebrew, up to 40 characters, no numbers (empty = use the status word)
+  const sh = String(ai.statusHe || '').trim();
+  if (sh && (sh.length > 40 || !/[֐-׿]/.test(sh) || /\d/.test(sh))) return false;
   // ESPN writes some numbers as words ("five rebounds"), so turn those into digits before comparing
   const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
     'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
@@ -1000,11 +1003,10 @@ async function aiBox(inj, ov, id) {
     box.innerHTML = `<div class="muted aisum">הסיכום לא זמין כרגע.</div>`;
     return;
   }
-  const differs = ai.status !== 'לא ידוע' && ['כשיר', 'בספק', 'פצוע'].includes(espn) && ai.status !== espn;
+  const color = { 'כשיר': 'var(--good)', 'בספק': 'var(--warn)', 'פצוע': 'var(--bad)' }[ai.status] || 'inherit';
   box.innerHTML = `<div class="k">נכתב עכשיו מתוך העדכון של ESPN</div>
     <div class="aisum">${esc(ai.summaryHe)}</div>
-    <div class="muted" style="margin-top:4px">מצב רפואי: <b>${esc(ai.status)}</b></div>
-    ${differs ? `<div class="aiwarn">⚠ ה-AI קרא בטקסט: ${esc(ai.status)}, אבל התג של ESPN הוא "${esc(espn)}"</div>` : ''}`;
+    <div class="muted" style="margin-top:6px">מצב רפואי: <b style="color:${color}">${esc(String(ai.statusHe || '').trim() || ai.status)}</b></div>`;
 }
 
 // The "📧 התראות למייל" box on the home screen: sign up → check your email → connected
