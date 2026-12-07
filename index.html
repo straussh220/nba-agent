@@ -129,6 +129,9 @@
   .fact .v { font-weight: 700; }
   .fact .v.big { font-size: 1.4rem; }
   .note { background: var(--card2); border-radius: 10px; padding: 10px 12px; font-size: .92rem; }
+  .aibox { border: 1px solid rgba(140, 120, 255, .55); background: rgba(140, 120, 255, .08); }
+  .aibox .aisum { font-size: 1rem; line-height: 1.55; margin-top: 4px; }
+  .aibox .aiwarn { color: var(--warn); font-weight: 700; margin-top: 6px; }
   .note .k { color: var(--muted); font-size: .8rem; margin-bottom: 2px; }
   .en { direction: ltr; text-align: left; unicode-bidi: plaintext; }
 
@@ -196,6 +199,61 @@
   </header>
   <main id="app"></main>
 </div>
+
+<!-- Google Apps Script code for the AI summary (R14). A SEPARATE script; the #admin screen copies it. -->
+<script type="text/plain" id="aiCode">
+// ===== סוכן NBA – סיכום AI (Gemini) =====
+// סקריפט נפרד מסקריפט המיילים. המפתח נשמר רק ב-Project Settings ← Script Properties בשם GEMINI_KEY.
+// פרסום: Deploy ← New deployment ← Web app ← Execute as: Me ← Who has access: Anyone.
+const GEMINI_MODEL = 'gemini-flash-latest'; // שם המודל במקום אחד, כדי שיהיה קל להחליף
+const MAX_PER_DAY = 300;                    // שמירה על המכסה החינמית
+
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  let out;
+  try {
+    if (p.action === 'ping') out = { ok: true, key: !!PropertiesService.getScriptProperties().getProperty('GEMINI_KEY') };
+    else out = summarize(String(p.text || '').slice(0, 1500), String(p.espn || ''));
+  } catch (err) { out = { ok: false, error: String(err.message || err).slice(0, 200) }; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function summarize(text, espn) {
+  if (!text.trim()) return { ok: false, error: 'no text' };
+  const cache = CacheService.getScriptCache();
+  const ck = 'ai_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, text + '|' + espn, Utilities.Charset.UTF_8));
+  const hit = cache.get(ck);
+  if (hit) { const j = JSON.parse(hit); j.cached = true; return j; }
+
+  const props = PropertiesService.getScriptProperties();
+  const key = props.getProperty('GEMINI_KEY');
+  if (!key) return { ok: false, error: 'no key' };
+  const day = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd');
+  const used = props.getProperty('day') === day ? Number(props.getProperty('count') || 0) : 0;
+  if (used >= MAX_PER_DAY) return { ok: false, error: 'daily limit' };
+  props.setProperties({ day: day, count: String(used + 1) });
+
+  const prompt = 'You read a short NBA player news note from ESPN (in English).\n' +
+    'ESPN status tag: ' + (espn || 'none') + '\n' +
+    'Note: """' + text + '"""\n\n' +
+    'Return JSON only: {"status": one of "כשיר","בספק","פצוע","לא ידוע", "summaryHe": string}.\n' +
+    '- summaryHe: 1-2 short sentences in Hebrew that summarize the note. Use ONLY facts written in the note; do not add numbers that are not in it, and write each number exactly as in the note. Keep player and team names in English.\n' +
+    '- status: what the NOTE itself says about playing: ruled out / will not play / out = "פצוע"; questionable / doubtful / day-to-day / game-time decision = "בספק"; played or available = "כשיר"; otherwise "לא ידוע".';
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } })
+  });
+  if (res.getResponseCode() !== 200) return { ok: false, error: 'gemini ' + res.getResponseCode() };
+  const data = JSON.parse(res.getContentText());
+  const raw = data.candidates && data.candidates[0] && data.candidates[0].content.parts.map(function (x) { return x.text || ''; }).join('');
+  let ai;
+  try { ai = JSON.parse(raw); } catch (err) { return { ok: false, error: 'bad json' }; }
+  const out = { ok: true, status: String(ai.status || ''), summaryHe: String(ai.summaryHe || ''), model: GEMINI_MODEL };
+  cache.put(ck, JSON.stringify(out), 6 * 3600);
+  return out;
+}
+</script>
 
 <!-- Google Apps Script code for the email alerts (R10–R12). The page copies it with the secret key filled in. -->
 <script type="text/plain" id="gasCode">
@@ -822,6 +880,7 @@ async function playerScreen(id, teamId, playerId) {
   const inj = injMap ? injMap[player.id] : null;
 
   set('health', injMap ? healthHtml(inj, ov) : fail);
+  if (injMap) aiBox(inj, ov, id);
   set('upcoming', sch ? upcomingHtml(sch, team.id, inj) : fail);
   const games = gl ? gameRows(gl) : null;
   set('avg', ov || games ? averagesHtml(ov, games) : fail);
@@ -881,6 +940,54 @@ async function mailCall(params, url) {
   return j;
 }
 const gasCode = () => document.getElementById('gasCode').textContent.trim();
+
+// ---------- AI summary on the player screen (R14) ----------
+// The Web App address of the SECOND Apps Script (the AI one, PLAN step 28). Empty = the box is hidden.
+const AI_URL = '';
+const aiUrl = () => load('nba.aiUrl', '') || AI_URL;
+const aiCode = () => document.getElementById('aiCode').textContent.trim();
+const AI_STATUSES = ['כשיר', 'בספק', 'פצוע', 'לא ידוע'];
+
+// Plain-code check of the AI answer: the AI never decides alone (R14)
+function checkAi(ai, text) {
+  if (!ai || ai.ok !== true) return false;
+  if (!AI_STATUSES.includes(ai.status)) return false;
+  const s = String(ai.summaryHe || '').trim();
+  if (!s || s.length > 300 || !/[֐-׿]/.test(s)) return false;
+  // ESPN writes some numbers as words ("five rebounds"), so turn those into digits before comparing
+  const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+    'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+  const src = text.replace(/[a-z]+/gi, w => { const i = words.indexOf(w.toLowerCase()); return i >= 0 ? w + ' ' + i : w; });
+  const nums = s.match(/\d+(?:[.,]\d+)?/g) || [];
+  return nums.every(n => new RegExp('(^|\\D)' + n.replace(/[.,]/, '[.,]') + '(?!\\d)').test(src));
+}
+
+async function aiBox(inj, ov, id) {
+  const url = aiUrl();
+  const text = inj ? [inj.short, inj.long].filter(Boolean).join(' ') : (ov && ov.rotowire && ov.rotowire.headline) || '';
+  const card = document.querySelector('#health .health');
+  if (!url || !text.trim() || !card) return;
+  const espn = inj ? healthOf(inj).tag : 'כשיר';
+  const box = document.createElement('div');
+  box.className = 'note aibox';
+  box.innerHTML = `<div class="k">🤖 סיכום AI</div><div class="muted aisum">ה-AI קורא את העדכון…</div>`;
+  card.appendChild(box);
+  let ai = null;
+  try {
+    const r = await fetch(url + '?' + new URLSearchParams({ text: text.slice(0, 1500), espn }));
+    ai = await r.json();
+  } catch (e) { ai = null; }
+  if (id !== routeId) return;
+  if (!checkAi(ai, text)) {
+    box.innerHTML = `<div class="k">🤖 סיכום AI</div><div class="muted aisum">הסיכום לא זמין כרגע.</div>`;
+    return;
+  }
+  const differs = ai.status !== 'לא ידוע' && ['כשיר', 'בספק', 'פצוע'].includes(espn) && ai.status !== espn;
+  box.innerHTML = `<div class="k">🤖 סיכום AI · נכתב עכשיו מתוך העדכון של ESPN</div>
+    <div class="aisum">${esc(ai.summaryHe)}</div>
+    <div class="muted" style="margin-top:4px">מצב לפי הטקסט: <b>${esc(ai.status)}</b></div>
+    ${differs ? `<div class="aiwarn">⚠ ה-AI קרא בטקסט: ${esc(ai.status)}, אבל התג של ESPN הוא "${esc(espn)}"</div>` : ''}`;
+}
 
 // The "📧 התראות למייל" box on the home screen: sign up → check your email → connected
 async function renderMail(msg) {
@@ -995,7 +1102,7 @@ async function signUp(email) {
 
 // ---------- Hidden admin screen: install the Apps Script once (PLAN steps 18, 20) ----------
 function adminScreen(msg) {
-  const m = msg ? `<div class="mailmsg ${msg.cls}">${esc(msg.text)}</div>` : '';
+  const m = msg && msg.text ? `<div class="mailmsg ${msg.cls}">${esc(msg.text)}</div>` : '';
   $app.innerHTML = `<a class="btn back" href="#">→ דף הבית</a>
   <section class="card mail"><h2>🔧 מסך מנהל: התקנת המיילים</h2>
     <p>עושים את זה <b>פעם אחת</b>, מחשבון ה-Gmail של הסוכן. משתמשים רגילים לא צריכים את המסך הזה.</p>
@@ -1008,7 +1115,40 @@ function adminScreen(msg) {
         <div class="row"><input id="mUrl" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(load('nba.mailUrl', ''))}"><button class="primary" id="mTest">בדוק ושמור</button><button id="mClear">נקה</button></div></li>
     </ol>
     <p class="muted">כתובת בקוד: ${MAIL_URL ? '<span dir="ltr">' + esc(MAIL_URL) + '</span>' : 'עוד לא נכתבה'}</p>${m}
+  </section>
+  <section class="card mail"><h2>🤖 התקנת סיכום ה-AI (R14)</h2>
+    <p>סקריפט <b>נפרד</b> מסקריפט המיילים. צריך מפתח Gemini חינמי מ-aistudio.google.com. את המפתח לא שולחים לאף אחד.</p>
+    <ol>
+      <li><button id="aCopy">📋 העתק קוד AI</button> <span id="aCopied" class="muted"></span></li>
+      <li>ב-<a href="https://script.google.com/home" target="_blank" rel="noopener">script.google.com</a> לחץ <code>New project</code>, תן שם "סוכן NBA – AI", מחק את מה שבעורך, הדבק (Ctrl+V) ושמור (Ctrl+S).</li>
+      <li>⚙ <code>Project Settings</code> ← למטה <code>Script Properties</code> ← <code>Add script property</code>. Property: <code>GEMINI_KEY</code>, Value: המפתח ← <code>Save script properties</code>.</li>
+      <li><code>Deploy</code> ← <code>New deployment</code> ← ⚙ ← <code>Web app</code>. Execute as: <code>Me</code>, Who has access: <code>Anyone</code> ← <code>Deploy</code>. אשר הרשאות (<code>Advanced</code> ← <code>Go to … (unsafe)</code> ← <code>Allow</code>). העתק את ה-<code>Web app URL</code>.</li>
+      <li>תן את הכתובת ל-Claude (היא לא סוד). לבדיקה רק בדפדפן הזה, אפשר להדביק אותה כאן:
+        <div class="row"><input id="aUrl" dir="ltr" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(load('nba.aiUrl', ''))}"><button class="primary" id="aTest">בדוק ושמור</button><button id="aClear">נקה</button></div></li>
+    </ol>
+    <p class="muted">כתובת בקוד: ${AI_URL ? '<span dir="ltr">' + esc(AI_URL) + '</span>' : 'עוד לא נכתבה'}</p>${msg && msg.ai ? `<div class="mailmsg ${msg.ai.cls}">${esc(msg.ai.text)}</div>` : ''}
   </section>`;
+  document.getElementById('aCopy').onclick = async () => {
+    const code = aiCode();
+    try { await navigator.clipboard.writeText(code); document.getElementById('aCopied').textContent = '✓ הועתק'; }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = code; ta.readOnly = true;
+      document.getElementById('aCopied').replaceWith(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e2) {}
+    }
+  };
+  document.getElementById('aTest').onclick = async () => {
+    const u = document.getElementById('aUrl').value.trim();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) return adminScreen({ ai: { cls: 'err', text: 'הכתובת צריכה להתחיל ב-https://script.google.com/ ולהסתיים ב-/exec' } });
+    try {
+      const j = await (await fetch(u + '?action=ping')).json();
+      if (!j.ok) throw new Error();
+      save('nba.aiUrl', u);
+      adminScreen({ ai: j.key ? { cls: 'ok', text: 'החיבור עובד ✓ והמפתח נמצא (נשמר רק בדפדפן הזה). פתח שחקן כדי לראות סיכום.' }
+        : { cls: 'err', text: 'החיבור עובד, אבל לא נמצא GEMINI_KEY ב-Script Properties.' } });
+    } catch (e) { adminScreen({ ai: { cls: 'err', text: 'החיבור נכשל. בדוק שבחרת Who has access: Anyone.' } }); }
+  };
+  document.getElementById('aClear').onclick = () => { save('nba.aiUrl', ''); adminScreen(); };
   document.getElementById('mCopy').onclick = async () => {
     const code = gasCode();
     try { await navigator.clipboard.writeText(code); document.getElementById('mCopied').textContent = '✓ הועתק'; }

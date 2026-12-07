@@ -1,6 +1,7 @@
 # Changelog
 <!-- Newest first. One line per change: date, what changed, which requirement. Claude adds a line after every change. -->
 <!-- Example: - 2026-11-24: Added the score screen (R3) -->
+- 2026-12-07: "🤖 סיכום AI" box on the player screen: a separate Apps Script asks Gemini to summarize ESPN's note in Hebrew, checked in plain code; install part in #admin. Hidden until the AI address is filled (R14)
 - 2026-12-01: The student tested sign-out and switching between two emails: R13 pass (R13)
 - 2026-12-01: New "התנתק" button in the email box: signs out on this browser only (emails keep coming) and clears "השחקנים שלי", so one browser can use several emails, each following its own players; signing in with an already-confirmed email loads its list at once. R13 test extended, back to not tested (R13)
 - 2026-12-01: The student retested R13: both Chrome profiles show the same "השחקנים שלי" list → R13 pass. Problem on the way: the code was pasted in Apps Script's read-only "Project history" view, so it was never saved and Versions 3–4 were published with the old code; pasting in the real editor (`< >`), saving and publishing Version 5 fixed it (R13)

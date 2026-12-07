@@ -28,6 +28,17 @@ Goal: a user only types their email and confirms; no code, no setup. The student
 - [x] 21. Publish on GitHub Pages (with the GitHub connector), put the link in README.md (R13) → https://straussh220.github.io/nba-agent/
 - [ ] 22. Student: sign up from the link with a personal email, confirm, follow a player, run R10–R13, send to a friend (R10–R13) — R12, R13 pass; R10, R11 wait for a real game / injury change
 
+## AI step in every run (approved 2026-12-07; steps 23–27 done)
+Why: the TA said every run must include a step where an AI model works; code written by Claude Code counts as fixed code, not AI.
+
+- [x] 23. CLAUDE.md: approved exception for Google Gemini (free tier) and a second Apps Script; the key lives only in its Script Properties (`GEMINI_KEY`), never in index.html, git or the chat (R14)
+- [x] 24. New, separate AI Apps Script (the email script is not touched), code in a hidden block `aiCode` in index.html: gets the ESPN text + ESPN status, asks Gemini for JSON `{status, summaryHe}`, keeps answers 6 hours for the same text, stops after 300 calls a day (R14)
+- [x] 25. Check in plain code before showing anything: valid JSON, status from the closed list, summary up to 300 characters, every number in the summary appears in the ESPN text. Fails → "הסיכום לא זמין" (R14)
+- [x] 26. Player screen: "🤖 סיכום AI" box in the health card, "ה-AI קורא את העדכון..." while waiting, and "⚠ ה-AI קרא בטקסט: ..." when its status differs from ESPN's tag (R14)
+- [x] 27. Test in the browser with a fake Gemini: good answer, garbage answer, a made-up number, no answer, status different from ESPN (R14)
+- [ ] 28. Student: create a free Gemini key (Google AI Studio), make the new Apps Script, paste the code, put the key in Script Properties, deploy, give Claude the address (about 15 min) (R14)
+- [ ] 29. Claude writes the address into index.html and publishes; student runs R14 on a fit, an injured and a questionable player and takes the 3 runs' screenshots again (R14)
+
 Limits to remember: a free Gmail sends about 100 emails a day from Apps Script, for all users together.
 
 After each step: tick it here, add a line to CHANGELOG.md, and say which test to run.

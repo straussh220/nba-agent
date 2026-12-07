@@ -35,6 +35,13 @@ A web page can't send email by itself, so ONE **Google Apps Script** does it for
 - The script remembers (PropertiesService): per user `u_<email>` (email, confirmed, players, devices = browser ids with a "זה לא אני" token, link tokens, day of last confirmation / new-device email); per player `st_<id>` (last health status and last game emailed).
 - Limit: about 100 emails a day in total. The script stops sending when the daily quota is almost gone.
 
+## AI summary on the player screen (R14)
+This is the step where an AI model works in every run.
+- The player screen sends ESPN's English text (injury note, or the latest player note) and ESPN's tag to a **second, separate Apps Script** (code in hidden block `aiCode`, address in `AI_URL`). The email script is not touched.
+- That script asks **Google Gemini** (free tier, model in `GEMINI_MODEL`) for JSON `{status, summaryHe}`. The key is only in its Script Properties (`GEMINI_KEY`). Same text → saved answer for 6 hours; at most 300 Gemini calls a day.
+- **Check in plain code** (`checkAi`): the status is כשיר / בספק / פצוע / לא ידוע; the summary is Hebrew, up to 300 characters; every number in it appears in ESPN's text. Fails → "הסיכום לא זמין כרגע". The AI never replaces ESPN's data; if its status differs from ESPN's tag, a ⚠ line shows both.
+- Until `AI_URL` is filled, the box is hidden.
+
 ## What data is saved
 Saved in **localStorage** only, in this browser only:
 - `nba.follow`: a list of the players you follow `{ id, name, teamId }` (R8)
@@ -43,6 +50,7 @@ Saved in **localStorage** only, in this browser only:
 - `nba.sid`: a random secret id made in this browser; only it can change your players
 - `nba.mailOk`: whether you already confirmed
 - `nba.mailUrl`: only for testing from `#admin`; a script address that wins over `MAIL_URL`
+- `nba.aiUrl`: only for testing from `#admin`; an AI script address that wins over `AI_URL`
 
 Only when you sign up: your email, the secret id and your followed players are sent to the student's Apps Script. Nothing else is sent anywhere.
 

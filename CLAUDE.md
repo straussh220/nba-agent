@@ -43,6 +43,9 @@ These files are the source of truth. Read them before changing anything, and kee
   from ESPN (site.api.espn.com, site.web.api.espn.com, a.espncdn.com). No key, nothing private sent.
 - **Also approved:** email alerts run in the student's own Google Apps Script (free). Its code lives inside
   `index.html` (block `gasCode`); the page only calls the student's own Web App address with a random key.
+- **Also approved (R14):** an AI summary through the student's own second Google Apps Script (block `aiCode`),
+  which calls Google Gemini (free tier). The key lives only in that script's Script Properties (`GEMINI_KEY`),
+  never in `index.html`, git or the chat.
 - Must work by double-clicking `index.html`, and look good on a phone.
 - Hebrew text is right-to-left (`dir="rtl"`); English is fine too.
 - If the page saves data, use localStorage only, and describe it in `docs/ARCHITECTURE.md`.
