@@ -1003,7 +1003,7 @@ async function aiBox(inj, ov, id) {
   const differs = ai.status !== 'לא ידוע' && ['כשיר', 'בספק', 'פצוע'].includes(espn) && ai.status !== espn;
   box.innerHTML = `<div class="k">נכתב עכשיו מתוך העדכון של ESPN</div>
     <div class="aisum">${esc(ai.summaryHe)}</div>
-    <div class="muted" style="margin-top:4px">מצב לפי הטקסט: <b>${esc(ai.status)}</b></div>
+    <div class="muted" style="margin-top:4px">מצב רפואי: <b>${esc(ai.status)}</b></div>
     ${differs ? `<div class="aiwarn">⚠ ה-AI קרא בטקסט: ${esc(ai.status)}, אבל התג של ESPN הוא "${esc(espn)}"</div>` : ''}`;
 }
 

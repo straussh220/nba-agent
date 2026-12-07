@@ -1,6 +1,7 @@
 # Changelog
 <!-- Newest first. One line per change: date, what changed, which requirement. Claude adds a line after every change. -->
 <!-- Example: - 2026-11-24: Added the score screen (R3) -->
+- 2026-12-07: In the AI box, "מצב לפי הטקסט" is now "מצב רפואי" (R14)
 - 2026-12-07: The "🤖 סיכום AI" box is now its own card above "משחקים קרובים" (on a phone: under the health card) (R14)
 - 2026-12-07: AI script uses the current Gemini models (3.8 / 3.5 flash); the old 2.x models are closed to new users (R14)
 - 2026-12-07: AI script tries several Gemini models when one is busy (503) and reports the exact error; the AI script address is now in the site, so the box shows for everyone (R14)
