@@ -1,6 +1,7 @@
 # Changelog
 <!-- Newest first. One line per change: date, what changed, which requirement. Claude adds a line after every change. -->
 <!-- Example: - 2026-11-24: Added the score screen (R3) -->
+- 2026-12-09: The student ran the R14 test (fit, injured and questionable player): R14 pass (R14)
 - 2026-12-07: The site sends ESPN's own English tag to the AI script, so answers saved before the "מצב רפואי" change are not reused (R14)
 - 2026-12-07: AI box: no more ⚠ line; "מצב רפואי" is now a natural phrase from the AI (for example "פציעה קלה, בספק למשחק הבא"), checked in code; R14 test updated (R14)
 - 2026-12-07: In the AI box, "מצב לפי הטקסט" is now "מצב רפואי" (R14)
